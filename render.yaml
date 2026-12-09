@@ -1,0 +1,19 @@
+# Blueprint de despliegue gratuito para Render.com (Precios Rosario)
+# Documentación: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: precios-rosario
+    runtime: node
+    plan: free
+    region: oregon
+    autoDeploy: true
+    buildCommand: npm --prefix backend install --omit=dev && npm --prefix backend run build:html
+    startCommand: npm --prefix backend start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: HOST
+        value: 0.0.0.0
