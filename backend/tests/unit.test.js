@@ -667,3 +667,77 @@ test('woocommerceAdapter: parses minor-unit ARS prices, promos, HTML entities, S
   );
   assert.equal(skipped, null);
 });
+
+// ==================== 10. IN-STORE EAN BARCODE LOOKUP SERVICE ====================
+test('eanLookupService: builds clean Rosario search keywords, guards variants, and computes in-store verdict', () => {
+  const {
+    buildSearchKeywordFromProduct,
+    buildCurrentStoreSummary,
+    isCompatiblePhase2Candidate,
+  } = require('../services/eanLookupService');
+
+  const kw = buildSearchKeywordFromProduct('Yerba Mate Playadito Suave con Palo 1 Kg', 'Playadito', 1, 'kg');
+  assert.ok(kw.includes('playadito'), `Expected brand in keyword, got: ${kw}`);
+  assert.ok(kw.includes('1 kg'), `Expected measure in keyword, got: ${kw}`);
+
+  const product = {
+    ean: '7793704000928',
+    display_name: 'Yerba Mate Playadito Suave 1 kg',
+    offers: [
+      { store_name: 'Carrefour Rosario', price: 4500, is_best_price: true, is_outlier: false },
+      { store_name: 'La Gallega', price: 4950, is_best_price: false, is_outlier: false },
+      { store_name: 'Disco Rosario', price: 5200, is_best_price: false, is_outlier: false },
+    ],
+  };
+
+  const atGallega = buildCurrentStoreSummary(product, 'La Gallega');
+  assert.equal(atGallega.verdict, 'cheaper_elsewhere');
+  assert.equal(atGallega.offer.price, 4950);
+  assert.equal(atGallega.cheaper_stores.length, 1);
+  assert.equal(atGallega.cheaper_stores[0].store_name, 'Carrefour Rosario');
+  assert.equal(atGallega.cheaper_stores[0].diff_amount, 450);
+
+  const atCarrefour = buildCurrentStoreSummary(product, 'Carrefour Rosario');
+  assert.equal(atCarrefour.verdict, 'best');
+  assert.equal(atCarrefour.cheaper_stores.length, 0);
+
+  const atUnlisted = buildCurrentStoreSummary(product, 'La Reina');
+  assert.equal(atUnlisted.verdict, 'not_listed');
+  assert.equal(atUnlisted.offer, null);
+
+  // Phase 2 candidate guardrails
+  const anchor = {
+    raw_name: 'Gaseosa Coca Cola Original 2.25 L',
+    normalized_name: 'gaseosa coca cola original 2.25 l',
+    brand: 'Coca Cola',
+    unit_value: 2.25,
+    unit_type: 'l',
+  };
+  assert.equal(
+    isCompatiblePhase2Candidate(
+      { ean: null, raw_name: 'Coca Cola Original 2.25L', normalized_name: 'coca cola original 2.25l', brand: 'Coca Cola', unit_value: 2250, unit_type: 'ml' },
+      anchor,
+      '7790895000997'
+    ),
+    true,
+    'Same brand, 2250ml == 2.25L, same variant must match'
+  );
+  assert.equal(
+    isCompatiblePhase2Candidate(
+      { ean: null, raw_name: 'Coca Cola Sin Azucar 2.25L', normalized_name: 'coca cola sin azucar 2.25l', brand: 'Coca Cola', unit_value: 2.25, unit_type: 'l' },
+      anchor,
+      '7790895000997'
+    ),
+    false,
+    'Sin Azúcar must NOT merge with Original'
+  );
+  assert.equal(
+    isCompatiblePhase2Candidate(
+      { ean: '7790895009999', raw_name: 'Coca Cola Original 2.25L', normalized_name: 'coca cola original 2.25l', brand: 'Coca Cola', unit_value: 2.25, unit_type: 'l' },
+      anchor,
+      '7790895000997'
+    ),
+    false,
+    'Different EAN must NEVER merge'
+  );
+});

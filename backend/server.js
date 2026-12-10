@@ -26,6 +26,7 @@ const {
   searchLiveStreaming,
   clearSearchCache,
 } = require('./services/cacheService');
+const { lookupProductByEan } = require('./services/eanLookupService');
 const { getMetricsSnapshot, resetAllCircuits } = require('./services/circuitBreaker');
 const {
   securityHeadersMiddleware,
@@ -266,6 +267,30 @@ app.get('/api/search/stream', expensiveSearchLimiter, async (req, res) => {
     if (!closed && !res.writableEnded) {
       res.end();
     }
+  }
+});
+
+// ==================== BARCODE / EAN IN-STORE SCANNER LOOKUP ====================
+app.get('/api/ean/:ean', expensiveSearchLimiter, async (req, res) => {
+  const rawEan = String(req.params.ean || '').replace(/\D/g, '');
+  const storeName = String(req.query.store || '').trim();
+  const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
+
+  if (rawEan.length < 8 || rawEan.length > 14) {
+    return res.status(400).json({
+      error: 'Código de barras inválido. Ingresá un EAN-8 o EAN-13 válido (8 a 14 dígitos).',
+    });
+  }
+
+  try {
+    const result = await lookupProductByEan(rawEan, { storeName, forceRefresh });
+    return res.json(result);
+  } catch (err) {
+    console.error(`[API /api/ean/${rawEan}] Error:`, err.message);
+    return res.status(500).json({
+      error: 'No se pudo consultar el código de barras en los comercios de Rosario.',
+      details: err.message,
+    });
   }
 });
 

@@ -248,6 +248,7 @@ function getStoredOffersByEan(ean) {
         pr.pack_qty,
         pr.bulk_price,
         pr.is_fallback,
+        pr.source_type,
         pr.updated_at,
         s.id AS store_id,
         s.name AS store_name,
@@ -289,6 +290,7 @@ function getStoredOffersByEan(ean) {
     store_zone: r.store_zone || 'Rosario',
     adapter_type: r.adapter_type,
     is_fallback: false,
+    source_type: r.source_type || 'live',
     updated_at: r.updated_at,
   }));
 }
@@ -601,6 +603,10 @@ module.exports = {
   clearSearchCache,
   getCachedSearch,
   normalizeQueryKey,
+  getStoredOffersByEan,
+  persistNormalizedOffers,
+  runWithConcurrency,
+  LIVE_SEARCH_CONCURRENCY,
   CACHE_TTL_MS,
   STALE_MAX_AGE_MS,
 };

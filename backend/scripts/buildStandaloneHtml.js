@@ -751,6 +751,72 @@ function renderStandaloneHtml(snapshot) {
     .footer-bar .legal-link {
       color: var(--sky); font-weight: 800; text-decoration: underline; margin-left: 6px;
     }
+
+    /* ==================== IN-STORE BARCODE SCANNER & CART COMPARE ==================== */
+    .btn-scan {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: linear-gradient(135deg, #059669, #0284c7); color: #fff;
+      font-weight: 800; font-size: 12px; padding: 8px 12px; border-radius: 12px;
+      min-height: 38px; box-shadow: 0 2px 8px rgba(5,150,105,.25); transition: transform .12s, opacity .15s;
+    }
+    .btn-scan:active { transform: scale(.96); }
+    .store-bar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .store-bar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .scanner-viewport {
+      position: relative; width: 100%; min-height: 210px; max-height: 290px;
+      border-radius: 16px; overflow: hidden; background: #020617;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid var(--emerald-border);
+    }
+    .scanner-viewport video { width: 100%; height: 100%; max-height: 290px; object-fit: cover; display: block; }
+    .scan-reticle {
+      position: absolute; inset: 18% 10%; border: 2px solid rgba(52,211,153,.9);
+      border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 999px rgba(2,6,23,.32);
+    }
+    .scan-laser {
+      position: absolute; left: 6%; right: 6%; height: 2px; top: 50%;
+      background: #10b981; box-shadow: 0 0 10px #10b981;
+      animation: scanMove 2s ease-in-out infinite;
+    }
+    @keyframes scanMove { 0%, 100% { top: 20%; } 50% { top: 80%; } }
+    .scan-controls {
+      position: absolute; bottom: 8px; right: 8px; display: flex; gap: 6px; z-index: 4;
+    }
+    .scan-ctrl-btn {
+      background: rgba(15,23,42,.82); color: #fff; border: 1px solid rgba(255,255,255,.2);
+      border-radius: 10px; padding: 6px 10px; font-size: 11px; font-weight: 800;
+      backdrop-filter: blur(4px);
+    }
+    .scan-ctrl-btn.on { background: #f59e0b; color: #0f172a; border-color: #fbbf24; }
+    .scan-store-hero {
+      border-radius: 16px; padding: 12px 14px; border: 1.5px solid var(--border);
+      background: var(--surface);
+    }
+    .scan-store-hero.best { background: var(--emerald-soft); border-color: var(--emerald-border); }
+    .scan-store-hero.warn { background: var(--amber-soft); border-color: var(--amber-border); }
+    .scan-store-hero.neutral { background: var(--sky-soft); border-color: var(--sky-border); }
+    .cart-item-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 11px 12px; margin-bottom: 10px;
+    }
+    .cart-other-list {
+      margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);
+      display: flex; flex-wrap: wrap; gap: 5px;
+    }
+    .cart-other-pill {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700;
+      padding: 3px 8px; border-radius: 8px; background: var(--surface-2); color: var(--text-2);
+      border: 1px solid var(--border);
+    }
+    .cart-other-pill.cheaper {
+      background: var(--emerald-soft); color: var(--emerald-dark); border-color: var(--emerald-border);
+    }
+    .cart-other-pill.current {
+      background: var(--sky-soft); color: var(--sky); border-color: var(--sky-border);
+    }
   </style>
 </head>
 <body>
@@ -763,6 +829,7 @@ function renderStandaloneHtml(snapshot) {
       <button type="button" class="brand-icon" data-act="tab" data-val="search" title="Precios Rosario">PR</button>
       <nav style="display:flex;flex-direction:column;gap:8px;align-items:center;" id="tablet-nav" aria-label="Secciones"></nav>
       <div style="display:flex;flex-direction:column;gap:8px;align-items:center;">
+        <button type="button" class="rail-btn" style="background:linear-gradient(135deg,#059669,#0284c7);color:#fff;" data-act="open-scanner" title="Escanear código de barras (EAN)"><span>EAN</span></button>
         <button type="button" class="rail-btn" data-act="toggle-theme" title="Cambiar tema claro/oscuro" id="rail-theme-btn">Tema</button>
         <button type="button" class="rail-btn" data-act="open-api" title="Conexión en vivo y CSV">En vivo</button>
         <button type="button" class="rail-btn" style="background:var(--dark-btn);color:var(--dark-btn-text);" data-act="open-cart" id="rail-cart-btn">Lista</button>
@@ -784,6 +851,10 @@ function renderStandaloneHtml(snapshot) {
           <nav class="desktop-nav" id="desktop-nav" aria-label="Navegación principal"></nav>
 
           <div class="header-actions">
+            <button type="button" class="btn-scan" data-act="open-scanner" id="header-scan-btn" aria-label="Escanear código de barras con cámara" title="Escanear código de barras en la góndola">
+              <span id="header-scan-icon"></span>
+              <span>Escanear</span>
+            </button>
             <button type="button" class="icon-btn" data-act="toggle-theme" aria-label="Cambiar tema claro u oscuro" title="Cambiar tema claro/oscuro" id="theme-toggle-btn"></button>
             <button type="button" class="pill-status" id="api-status-pill" data-act="open-api" title="Estado de actualización en vivo y conexión">
               <span class="dot" id="api-status-dot"></span>
@@ -833,6 +904,60 @@ function renderStandaloneHtml(snapshot) {
         </div>
       </div>
       <div class="sheet-body" id="cart-body"></div>
+    </div>
+  </div>
+
+  <!-- IN-STORE BARCODE / EAN CAMERA SCANNER MODAL -->
+  <div class="modal-backdrop center-mode" id="scanner-modal" role="dialog" aria-modal="true" aria-labelledby="scanner-modal-title" data-act="backdrop-close" data-val="scanner">
+    <div class="sheet" style="max-height:94dvh;">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <div id="scanner-modal-title" style="font-weight:900;font-size:15px;">Escáner en Góndola (EAN)</div>
+          <div style="font-size:11px;color:var(--muted);">Escaneá con tu cámara, mirá tu local y compará al instante</div>
+        </div>
+        <button type="button" class="btn-outline" style="min-height:34px;padding:4px 10px;" data-act="close-scanner" aria-label="Cerrar escáner">✕</button>
+      </div>
+      <div class="sheet-body" style="display:flex;flex-direction:column;gap:12px;">
+        <!-- Store Selector: Where are you shopping right now? -->
+        <div class="store-bar">
+          <div class="store-bar-row">
+            <label for="scanner-store-select" style="font-size:12px;font-weight:800;white-space:nowrap;">📍 Estás comprando en:</label>
+            <select id="scanner-store-select" class="input-std" style="flex:1;min-width:170px;font-weight:800;padding:7px 10px;" data-act="set-current-store"></select>
+          </div>
+          <div id="scanner-store-quick" class="chip-rail" style="margin-top:0;padding-bottom:2px;"></div>
+        </div>
+
+        <!-- Live Camera Viewport (Native BarcodeDetector OR same-origin html5-qrcode for iOS Safari) -->
+        <div id="scanner-camera-wrap">
+          <div class="scanner-viewport" id="scanner-viewport">
+            <video id="scanner-video" autoplay playsinline muted style="display:none;"></video>
+            <div id="scanner-html5-host" style="width:100%;"></div>
+            <div class="scan-reticle" id="scanner-reticle" style="display:none;"><div class="scan-laser"></div></div>
+            <div id="scanner-cam-status" style="color:#cbd5e1;font-size:12px;font-weight:700;text-align:center;padding:16px;">Iniciando cámara trasera...</div>
+            <div class="scan-controls" id="scanner-cam-controls" style="display:none;">
+              <button type="button" class="scan-ctrl-btn" id="scanner-torch-btn" data-act="toggle-torch" style="display:none;">🔦 Linterna</button>
+              <button type="button" class="scan-ctrl-btn" id="scanner-toggle-cam-btn" data-act="toggle-camera">⏸ Pausar</button>
+            </div>
+          </div>
+          <div id="scanner-cam-error" class="alert-box amber" style="display:none;margin-top:8px;"></div>
+        </div>
+
+        <!-- Live Scan Result Panel -->
+        <div id="scanner-result-host"></div>
+
+        <!-- Manual EAN Fallback + Quick Rosario Test Barcodes -->
+        <form id="manual-ean-form" style="display:flex;gap:6px;">
+          <input type="text" id="manual-ean-input" inputmode="numeric" pattern="[0-9]*" class="input-std" style="font-family:monospace;font-weight:700;" placeholder="O escribí el código EAN (ej: 7793704000928)" />
+          <button type="submit" class="btn-emerald" style="min-height:40px;white-space:nowrap;">Buscar EAN</button>
+        </form>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:11px;color:var(--muted);font-weight:700;">Probar código:</span>
+          <button type="button" class="chip" style="min-height:28px;padding:3px 9px;font-size:11px;" data-act="scan-sample" data-val="7793704000928">Playadito 1kg</button>
+          <button type="button" class="chip" style="min-height:28px;padding:3px 9px;font-size:11px;" data-act="scan-sample" data-val="7790895000997">Coca Cola 2.25L</button>
+          <button type="button" class="chip" style="min-height:28px;padding:3px 9px;font-size:11px;" data-act="scan-sample" data-val="7792798012923">Quilmes 473ml</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -899,6 +1024,7 @@ function renderStandaloneHtml(snapshot) {
       liveOnly: 'pr_html_live_only_v2',
       localCsv: 'pr_html_local_csv_v2',
       theme: 'pr_html_theme_v2',
+      currentStore: 'pr_html_current_store_v1',
     };
 
     const loadJson = (k, fallback) => {
@@ -1006,6 +1132,17 @@ function renderStandaloneHtml(snapshot) {
       lastRequoteSummary: null,
       localCsvProducts: loadJson(STORAGE.localCsv, []),
       expandedTickets: {},
+
+      currentStore: localStorage.getItem(STORAGE.currentStore) || 'La Gallega',
+      scannerOpen: false,
+      scannerLoading: false,
+      scannerLastEan: '',
+      scannerResult: null, // { ean, found, product, current_store, resolved_via, elapsed_ms }
+      scannerError: '',
+      scannerQty: 1,
+      scannerEngine: '', // 'native' | 'html5qrcode'
+      scannerCameraRunning: false,
+      scannerTorchOn: false,
     };
 
     // ==================== SVG ICONS (ZERO EXTERNAL DEPS) ====================
@@ -1018,6 +1155,7 @@ function renderStandaloneHtml(snapshot) {
       cart: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>',
       sun: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
       moon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+      barcode: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M11 8v8M14 8v8M17 8v8"/></svg>',
     };
 
     // ==================== SAFE HELPERS & COMPATIBILITY ====================
@@ -1076,6 +1214,8 @@ function renderStandaloneHtml(snapshot) {
       document.documentElement.setAttribute('data-theme', STATE.theme);
       const btn = document.getElementById('theme-toggle-btn');
       if (btn) btn.innerHTML = STATE.theme === 'dark' ? ICONS.sun : ICONS.moon;
+      const sbtn = document.getElementById('header-scan-icon');
+      if (sbtn && !sbtn.innerHTML) sbtn.innerHTML = ICONS.barcode;
       const rbtn = document.getElementById('rail-theme-btn');
       if (rbtn) rbtn.innerHTML = (STATE.theme === 'dark' ? ICONS.sun : ICONS.moon) + '<span>' + (STATE.theme === 'dark' ? 'Claro' : 'Oscuro') + '</span>';
     }
@@ -2167,6 +2307,7 @@ function renderStandaloneHtml(snapshot) {
         '<p>La Gallega, La Reina, Carrefour, Jumbo, Vea, ChangoMâs, Día, Imán, Tyna y distribuidoras locales · Streaming SSE en tiempo real con atribución directa.</p>' +
         '<form class="search-box" id="search-form" role="search">' +
           '<input id="q-inp" type="search" value="' + esc(STATE.query) + '" placeholder="Buscar yerba, coca, asado, aceite, birra o EAN..." autocomplete="off" aria-label="Buscar productos en Rosario" />' +
+          '<button type="button" class="btn-outline" style="min-height:40px;padding:6px 10px;border-color:var(--emerald-border);color:var(--emerald-dark);" data-act="open-scanner" title="Escanear código de barras con cámara" aria-label="Escanear código de barras">' + ICONS.barcode + '</button>' +
           '<button type="submit" class="btn-emerald" style="min-height:40px;padding:8px 16px;">' + (STATE.loadingSearch ? 'En vivo...' : 'Comparar') + '</button>' +
           '<div id="ac-host">' + renderAutocompleteHtml() + '</div>' +
         '</form>' +
@@ -2559,28 +2700,729 @@ function renderStandaloneHtml(snapshot) {
       '</div>';
     }
 
-    function renderCartModal() {
-      const a = computeAnalytics();
-      document.getElementById('cart-subtitle').textContent = STATE.cart.length + ' productos en tu lista';
-      const body = document.getElementById('cart-body');
-      if (!STATE.cart.length) {
-        body.innerHTML = '<div style="text-align:center;padding:40px 16px;color:var(--muted);font-size:13px;">Tu changuito está vacío. Sumá productos desde el Buscador o Carnicería.</div>';
+    // ==================== IN-STORE EAN BARCODE SCANNER (DUAL ENGINE: NATIVE + LOCAL HTML5-QRCODE) ====================
+    const QUICK_STORES = [
+      'La Gallega',
+      'La Reina',
+      'Carrefour Rosario',
+      'Disco Rosario',
+      'Jumbo Rosario',
+      'Vea Rosario',
+      'ChangoMâs Rosario',
+      'Supermercados Día Rosario',
+      'Imán Mayorista',
+      'Tyna Mayorista',
+    ];
+    let nativeStream = null;
+    let nativeVideoTrack = null;
+    let nativeDetector = null;
+    let nativeScanRaf = null;
+    let nativeLastTick = 0;
+    let html5QrInst = null;
+    let html5ScriptPromise = null;
+    let lastScanTriggerAt = 0;
+
+    function storeMatchesName(a, b) {
+      const ka = stripAcc(a || '').replace(/\\s+/g, ' ').trim();
+      const kb = stripAcc(b || '').replace(/\\s+/g, ' ').trim();
+      if (!ka || !kb) return false;
+      return ka === kb || ka.includes(kb) || kb.includes(ka);
+    }
+
+    function computeLocalStoreSummary(prod, storeName) {
+      const offers = prod && Array.isArray(prod.offers) ? [...prod.offers].sort((a, b) => a.price - b.price) : [];
+      const cur = offers.find((o) => storeMatchesName(o.store_name, storeName)) || null;
+      const others = offers.filter((o) => o !== cur);
+      if (!storeName) {
+        return { requested_store: '', offer: null, cheaper_stores: [], other_stores: offers, verdict: 'no_store_selected', verdict_title: 'Elegí en qué local estás comprando', verdict_detail: '' };
+      }
+      if (!cur) {
+        const best = offers[0] || null;
+        return {
+          requested_store: storeName,
+          offer: null,
+          cheaper_stores: [],
+          other_stores: others,
+          verdict: 'not_listed',
+          verdict_title: storeName + ' no publicó este código online',
+          verdict_detail: best ? ('En otros comercios desde ' + fmtArs(best.price) + ' (' + best.store_name + '). Podés ingresar el precio de góndola abajo.') : 'Sin ofertas online todavía.',
+        };
+      }
+      const cheaper = others.filter((o) => !o.is_outlier && o.price < cur.price).map((o) => {
+        const diff = Math.round(cur.price - o.price);
+        return { ...o, diff_amount: diff, diff_pct: cur.price > 0 ? Math.round((diff / cur.price) * 100) : 0 };
+      });
+      if (!cheaper.length) {
+        const highest = others.length ? others[others.length - 1] : null;
+        const save = highest && highest.price > cur.price ? Math.round(highest.price - cur.price) : 0;
+        return {
+          requested_store: storeName,
+          offer: cur,
+          cheaper_stores: [],
+          other_stores: others,
+          verdict: 'best',
+          verdict_title: '¡Conviene acá! Es el precio más bajo de Rosario',
+          verdict_detail: save > 0 ? ('Ahorrás hasta ' + fmtArs(save) + ' frente a ' + highest.store_name + '.') : ('Comparado en ' + offers.length + ' comercio(s).'),
+        };
+      }
+      const top = cheaper[0];
+      return {
+        requested_store: storeName,
+        offer: cur,
+        cheaper_stores: cheaper,
+        other_stores: others,
+        verdict: 'cheaper_elsewhere',
+        verdict_title: 'Más barato en ' + top.store_name + ' (-' + top.diff_pct + '%)',
+        verdict_detail: 'Ahorrás ' + fmtArs(top.diff_amount) + ' (' + fmtArs(top.price) + ' vs ' + fmtArs(cur.price) + ' acá).',
+      };
+    }
+
+    function playScanBeep() {
+      try { if (navigator.vibrate) navigator.vibrate(65); } catch (_e) {}
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 1046;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.09);
+      } catch (_e) {}
+    }
+
+    function setCurrentStore(storeName) {
+      const clean = String(storeName || '').trim() || 'La Gallega';
+      STATE.currentStore = clean;
+      try { localStorage.setItem(STORAGE.currentStore, clean); } catch (_e) {}
+      if (STATE.scannerResult && STATE.scannerResult.product) {
+        STATE.scannerResult.current_store = computeLocalStoreSummary(STATE.scannerResult.product, clean);
+      }
+      renderScannerStoreSelector();
+      renderScannerResult();
+      if (document.getElementById('cart-modal').classList.contains('open')) renderCartModal();
+    }
+
+    function renderScannerStoreSelector() {
+      const sel = document.getElementById('scanner-store-select');
+      const quick = document.getElementById('scanner-store-quick');
+      if (!sel || !quick) return;
+      const stores = (SNAPSHOT.stores || []).map((s) => s.name);
+      const uniqueStores = Array.from(new Set([...QUICK_STORES, ...stores]));
+      sel.innerHTML = uniqueStores.map((name) =>
+        '<option value="' + esc(name) + '"' + (name === STATE.currentStore ? ' selected' : '') + '>' + esc(name) + '</option>'
+      ).join('');
+      quick.innerHTML = QUICK_STORES.slice(0, 8).map((name) =>
+        '<button type="button" class="chip ' + (name === STATE.currentStore ? 'active' : '') + '" style="min-height:28px;padding:3px 9px;font-size:11px;" data-act="pick-quick-store" data-val="' + esc(name) + '">' + esc(name.replace(/ Rosario$/i, '').replace(/^Supermercados /i, '')) + '</button>'
+      ).join('');
+    }
+
+    function loadHtml5QrcodeScript() {
+      if (window.Html5Qrcode) return Promise.resolve(true);
+      if (html5ScriptPromise) return html5ScriptPromise;
+      html5ScriptPromise = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = (STATE.apiBase ? STATE.apiBase.replace(/\\/$/, '') : '') + '/vendor/html5-qrcode.min.js';
+        sc.async = true;
+        sc.onload = () => resolve(Boolean(window.Html5Qrcode));
+        sc.onerror = () => reject(new Error('No se pudo cargar el lector de cámara alternativo.'));
+        document.head.appendChild(sc);
+      });
+      return html5ScriptPromise;
+    }
+
+    async function stopScannerCamera() {
+      STATE.scannerCameraRunning = false;
+      STATE.scannerTorchOn = false;
+      if (nativeScanRaf) { cancelAnimationFrame(nativeScanRaf); nativeScanRaf = null; }
+      if (nativeStream) {
+        try { nativeStream.getTracks().forEach((t) => t.stop()); } catch (_e) {}
+        nativeStream = null;
+        nativeVideoTrack = null;
+      }
+      if (html5QrInst) {
+        try { if (html5QrInst.isScanning) await html5QrInst.stop(); } catch (_e) {}
+        try { await html5QrInst.clear(); } catch (_e) {}
+        html5QrInst = null;
+      }
+      const vid = document.getElementById('scanner-video');
+      if (vid) { vid.srcObject = null; vid.style.display = 'none'; }
+      const ret = document.getElementById('scanner-reticle');
+      if (ret) ret.style.display = 'none';
+      const ctrls = document.getElementById('scanner-cam-controls');
+      if (ctrls) ctrls.style.display = 'none';
+      const tbtn = document.getElementById('scanner-torch-btn');
+      if (tbtn) { tbtn.style.display = 'none'; tbtn.classList.remove('on'); }
+    }
+
+    async function toggleTorch() {
+      if (!nativeVideoTrack || typeof nativeVideoTrack.applyConstraints !== 'function') return;
+      try {
+        const next = !STATE.scannerTorchOn;
+        await nativeVideoTrack.applyConstraints({ advanced: [{ torch: next }] });
+        STATE.scannerTorchOn = next;
+        const tbtn = document.getElementById('scanner-torch-btn');
+        if (tbtn) {
+          tbtn.classList.toggle('on', next);
+          tbtn.textContent = next ? '🔦 Apagar' : '🔦 Linterna';
+        }
+      } catch (_e) {
+        showToast('Este dispositivo no permite activar la linterna desde el navegador');
+      }
+    }
+
+    function onBarcodeDetectedRaw(rawCode) {
+      const digits = String(rawCode || '').replace(/\\D/g, '');
+      if (digits.length < 8 || digits.length > 14) return;
+      const now = Date.now();
+      if (now - lastScanTriggerAt < 1800 && digits === STATE.scannerLastEan) return;
+      lastScanTriggerAt = now;
+      playScanBeep();
+      stopScannerCamera().finally(() => {
+        lookupScannedEan(digits, false);
+      });
+    }
+
+    async function startScannerCamera() {
+      await stopScannerCamera();
+      const errBox = document.getElementById('scanner-cam-error');
+      const statusEl = document.getElementById('scanner-cam-status');
+      const vid = document.getElementById('scanner-video');
+      const ret = document.getElementById('scanner-reticle');
+      const ctrls = document.getElementById('scanner-cam-controls');
+      const toggleBtn = document.getElementById('scanner-toggle-cam-btn');
+      const tbtn = document.getElementById('scanner-torch-btn');
+      if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+      if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = 'Iniciando cámara trasera...'; }
+
+      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        if (statusEl) statusEl.style.display = 'none';
+        if (errBox) {
+          errBox.style.display = 'block';
+          errBox.innerHTML = '<strong>Requiere HTTPS en celular:</strong> Abrí tu link seguro de Render (<code>https://...</code>) para activar la cámara trasera. Mientras tanto, podés escribir el código EAN abajo.';
+        }
         return;
       }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (statusEl) statusEl.style.display = 'none';
+        if (errBox) {
+          errBox.style.display = 'block';
+          errBox.textContent = 'Este navegador no expone acceso a la cámara. Ingresá el código de barras (EAN) manualmente abajo.';
+        }
+        return;
+      }
+
+      // Engine 1: Native BarcodeDetector API (Chrome Android / Edge — ultra-fast 60fps + torch)
+      let useNative = false;
+      if ('BarcodeDetector' in window) {
+        try {
+          const fmts = typeof window.BarcodeDetector.getSupportedFormats === 'function'
+            ? await window.BarcodeDetector.getSupportedFormats()
+            : ['ean_13', 'ean_8'];
+          if (Array.isArray(fmts) && (fmts.includes('ean_13') || fmts.includes('ean_8'))) {
+            useNative = true;
+          }
+        } catch (_e) {}
+      }
+
+      if (useNative) {
+        try {
+          nativeStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false,
+          });
+          vid.srcObject = nativeStream;
+          await vid.play();
+          vid.style.display = 'block';
+          if (ret) ret.style.display = 'block';
+          if (statusEl) statusEl.style.display = 'none';
+          if (ctrls) ctrls.style.display = 'flex';
+          if (toggleBtn) toggleBtn.textContent = '⏸ Pausar';
+
+          nativeVideoTrack = nativeStream.getVideoTracks()[0] || null;
+          if (nativeVideoTrack && typeof nativeVideoTrack.getCapabilities === 'function') {
+            const caps = nativeVideoTrack.getCapabilities();
+            if (caps && caps.torch && tbtn) {
+              tbtn.style.display = 'inline-flex';
+              tbtn.textContent = '🔦 Linterna';
+            }
+          }
+
+          nativeDetector = new window.BarcodeDetector({
+            formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'],
+          });
+          STATE.scannerEngine = 'native';
+          STATE.scannerCameraRunning = true;
+
+          const scanLoop = async (ts) => {
+            if (!STATE.scannerCameraRunning || !STATE.scannerOpen) return;
+            if (ts - nativeLastTick >= 140 && vid.readyState >= 2) {
+              nativeLastTick = ts;
+              try {
+                const hits = await nativeDetector.detect(vid);
+                if (hits && hits.length && hits[0].rawValue) {
+                  onBarcodeDetectedRaw(hits[0].rawValue);
+                  return;
+                }
+              } catch (_e) {}
+            }
+            nativeScanRaf = requestAnimationFrame(scanLoop);
+          };
+          nativeScanRaf = requestAnimationFrame(scanLoop);
+          return;
+        } catch (err) {
+          await stopScannerCamera();
+          const msg = String(err && (err.name || err.message) || '');
+          if (/NotAllowed|Permission/i.test(msg)) {
+            if (statusEl) statusEl.style.display = 'none';
+            if (errBox) {
+              errBox.style.display = 'block';
+              errBox.textContent = 'Permiso de cámara denegado. Habilitá la cámara en tu navegador o ingresá el EAN manualmente abajo.';
+            }
+            return;
+          }
+          // Fall through to Engine 2 on hardware/detector quirk
+        }
+      }
+
+      // Engine 2: Same-origin local html5-qrcode fallback (iPhone iOS Safari / Firefox / Desktop)
+      try {
+        if (statusEl) statusEl.textContent = 'Cargando lector compatible (iOS/Safari)...';
+        await loadHtml5QrcodeScript();
+        const host = document.getElementById('scanner-html5-host');
+        if (host) host.innerHTML = '';
+        const F = window.Html5QrcodeSupportedFormats;
+        html5QrInst = new window.Html5Qrcode('scanner-html5-host', {
+          formatsToSupport: F ? [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128] : undefined,
+          verbose: false,
+        });
+        await html5QrInst.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 250, height: 130 }, aspectRatio: 1.5 },
+          (decodedText) => onBarcodeDetectedRaw(decodedText),
+          () => {}
+        );
+        STATE.scannerEngine = 'html5qrcode';
+        STATE.scannerCameraRunning = true;
+        if (statusEl) statusEl.style.display = 'none';
+        if (ctrls) ctrls.style.display = 'flex';
+        if (toggleBtn) toggleBtn.textContent = '⏸ Pausar';
+      } catch (err) {
+        if (statusEl) statusEl.style.display = 'none';
+        if (errBox) {
+          errBox.style.display = 'block';
+          const m = String(err && err.message || err || '');
+          errBox.textContent = /NotAllowed|Permission/i.test(m)
+            ? 'Permiso de cámara denegado. Habilitalo en tu celular o escribí el código EAN abajo.'
+            : 'No detectamos cámara activa en este dispositivo. Podés escribir o probar un código EAN abajo.';
+        }
+      }
+    }
+
+    async function lookupScannedEan(ean, forceRefresh) {
+      const digits = String(ean || '').replace(/\\D/g, '');
+      if (digits.length < 8) { showToast('Ingresá un código EAN de 8 a 14 dígitos'); return; }
+      STATE.scannerLastEan = digits;
+      STATE.scannerLoading = true;
+      STATE.scannerError = '';
+      STATE.scannerQty = 1;
+      const inp = document.getElementById('manual-ean-input');
+      if (inp) inp.value = digits;
+      renderScannerResult();
+
+      const buildOfflineEanResult = () => {
+        const pool = [...STATE.searchResults, ...SNAPSHOT.grocery_products, ...STATE.localCsvProducts];
+        const hit = pool.find((p) => String(p.ean || '').replace(/\\D/g, '') === digits);
+        if (!hit) return null;
+        return {
+          ean: digits,
+          found: true,
+          resolved_via: 'offline_snapshot',
+          elapsed_ms: 0,
+          product: hit,
+          current_store: computeLocalStoreSummary(hit, STATE.currentStore),
+        };
+      };
+
+      if (!STATE.apiLive) {
+        await ensureOnline({ forceDiscover: true, silent: true });
+      }
+
+      if (STATE.apiLive) {
+        try {
+          const url = apiUrl('/api/ean/' + encodeURIComponent(digits) + '?store=' + encodeURIComponent(STATE.currentStore) + (forceRefresh ? '&refresh=true' : ''));
+          const r = await fetchWithTimeout(url, { cache: 'no-store' }, 25000);
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error || 'Error HTTP ' + r.status);
+          STATE.scannerResult = d;
+          STATE.scannerLoading = false;
+          markLiveSynced();
+          renderScannerResult();
+          return;
+        } catch (err) {
+          const off = buildOfflineEanResult();
+          if (off) {
+            STATE.scannerResult = off;
+            STATE.scannerLoading = false;
+            renderScannerResult();
+            return;
+          }
+          STATE.scannerError = err.message || 'No se pudo consultar el código de barras en vivo.';
+          STATE.scannerResult = null;
+          STATE.scannerLoading = false;
+          renderScannerResult();
+          return;
+        }
+      }
+
+      const off = buildOfflineEanResult();
+      STATE.scannerLoading = false;
+      if (off) {
+        STATE.scannerResult = off;
+      } else {
+        STATE.scannerResult = null;
+        STATE.scannerError = 'Sin conexión al servidor en vivo y este EAN no está en el snapshot offline.';
+      }
+      renderScannerResult();
+    }
+
+    function applyCustomShelfPrice() {
+      const inp = document.getElementById('shelf-price-inp');
+      const price = parseArNumber(inp ? inp.value : '');
+      if (!Number.isFinite(price) || price <= 0) {
+        showToast('Ingresá un precio válido de góndola');
+        return;
+      }
+      const res = STATE.scannerResult;
+      if (!res || !res.product) return;
+      const storeMeta = (SNAPSHOT.stores || []).find((s) => storeMatchesName(s.name, STATE.currentStore)) || {
+        id: 'shelf-' + stripAcc(STATE.currentStore),
+        name: STATE.currentStore,
+        type: 'supermercado',
+        adapter_type: 'rosario_html',
+      };
+      const uv = Number(res.product.unit_value || 1);
+      const ut = res.product.unit_type || 'u';
+      let unitPrice = price;
+      if (ut === 'g' && uv > 0) unitPrice = Number(((price / uv) * 1000).toFixed(2));
+      else if (ut === 'kg' && uv > 0) unitPrice = Number((price / uv).toFixed(2));
+      else if (ut === 'ml' && uv > 0) unitPrice = Number(((price / uv) * 1000).toFixed(2));
+      else if (ut === 'l' && uv > 0) unitPrice = Number((price / uv).toFixed(2));
+
+      const filtered = (res.product.offers || []).filter((o) => !storeMatchesName(o.store_name, STATE.currentStore));
+      filtered.push({
+        store_id: storeMeta.id,
+        store_name: storeMeta.name,
+        store_type: storeMeta.type,
+        adapter_type: storeMeta.adapter_type,
+        price: Number(price.toFixed(2)),
+        unit_price: unitPrice,
+        unit_price_label: res.product.unit_price_label || '$/u',
+        promo_text: 'Precio de góndola ingresado',
+        in_stock: true,
+        is_fallback: false,
+        is_outlier: false,
+        source_type: 'shelf_user',
+        updated_at: new Date().toISOString(),
+      });
+      filtered.sort((a, b) => a.price - b.price);
+      const maxP = filtered[filtered.length - 1].price;
+      const sav = Math.max(0, Math.round(maxP - filtered[0].price));
+      res.product = {
+        ...res.product,
+        offers: filtered.map((o, i) => ({ ...o, is_best_price: i === 0 })),
+        best_price: filtered[0].price,
+        best_unit_price: filtered[0].unit_price,
+        best_store_name: filtered[0].store_name,
+        max_price: maxP,
+        savings_amount: sav,
+        savings_pct: maxP > 0 ? Math.round((sav / maxP) * 100) : 0,
+      };
+      res.found = true;
+      res.current_store = computeLocalStoreSummary(res.product, STATE.currentStore);
+      showToast('Precio de góndola aplicado para ' + STATE.currentStore);
+      renderScannerResult();
+    }
+
+    function addScannedProductToCart() {
+      const res = STATE.scannerResult;
+      if (!res || !res.product || !(res.product.offers || []).length) return;
+      const prod = res.product;
+      const qtyToAdd = Math.max(1, Number(STATE.scannerQty) || 1);
+      const ex = STATE.cart.find((i) => i.product.id === prod.id || (prod.ean && i.product.ean === prod.ean));
+      if (ex) {
+        ex.product = prod;
+        ex.qty += qtyToAdd;
+      } else {
+        STATE.cart.push({ product: prod, qty: qtyToAdd });
+      }
+      persistCart();
+      render();
+      const cs = res.current_store;
+      const extraMsg = cs && cs.verdict === 'cheaper_elsewhere' && cs.cheaper_stores[0]
+        ? (' · Más barato en ' + cs.cheaper_stores[0].store_name + ' (' + fmtArs(cs.cheaper_stores[0].price) + ')')
+        : cs && cs.verdict === 'best'
+          ? ' · ¡Mejor precio acá!'
+          : '';
+      showToast('+' + qtyToAdd + ' ' + prod.display_name + extraMsg);
+      renderScannerResult();
+    }
+
+    function renderScannerResult() {
+      const host = document.getElementById('scanner-result-host');
+      if (!host) return;
+      if (STATE.scannerLoading) {
+        host.innerHTML =
+          '<div class="panel" style="margin:0;text-align:center;padding:22px 14px;">' +
+            '<div style="font-weight:900;font-size:14px;margin-bottom:6px;">Consultando EAN ' + esc(STATE.scannerLastEan) + ' en vivo...</div>' +
+            '<div style="font-size:12px;color:var(--muted);">Buscando en <strong>' + esc(STATE.currentStore) + '</strong> y cruzando contra los demás comercios de Rosario</div>' +
+            '<div class="progress-track" style="margin-top:12px;"><div class="progress-fill" style="width:65%;"></div></div>' +
+          '</div>';
+        return;
+      }
+      if (STATE.scannerError) {
+        host.innerHTML =
+          '<div class="alert-box amber" style="margin:0;">' +
+            '<strong>No encontramos ese código:</strong> ' + esc(STATE.scannerError) +
+            '<div style="margin-top:8px;"><button type="button" class="btn-emerald" style="min-height:34px;padding:6px 12px;" data-act="scan-next">📷 Reintentar con cámara</button></div>' +
+          '</div>';
+        return;
+      }
+      const res = STATE.scannerResult;
+      if (!res) {
+        host.innerHTML =
+          '<div style="text-align:center;font-size:12px;color:var(--muted);padding:4px 8px;">' +
+            'Apuntá la cámara al código de barras del paquete. Apenas lo lea, vas a ver el precio en <strong>' + esc(STATE.currentStore) + '</strong> y en qué otros comercios está más barato.' +
+          '</div>';
+        return;
+      }
+      const prod = res.product;
+      if (!prod) {
+        host.innerHTML =
+          '<div class="alert-box amber" style="margin:0;">' +
+            '<strong>Código ' + esc(res.ean) + ' no encontrado en los catálogos online.</strong>' +
+            '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn-emerald" style="min-height:34px;" data-act="scan-next">📷 Escanear otro</button>' +
+              '<button type="button" class="btn-outline" style="min-height:34px;" data-act="close-scanner">Buscar por nombre</button>' +
+            '</div>' +
+          '</div>';
+        return;
+      }
+
+      const cs = res.current_store || computeLocalStoreSummary(prod, STATE.currentStore);
+      const curOffer = cs.offer;
+      const heroCls = cs.verdict === 'best' ? 'best' : cs.verdict === 'cheaper_elsewhere' ? 'warn' : 'neutral';
+      const offers = (prod.offers || []).slice().sort((a, b) => a.price - b.price);
+      const otherOffers = offers.filter((o) => !curOffer || o.store_name !== curOffer.store_name);
+      const imgUrl = safeHttpUrl(prod.image_url);
+      const inCartEntry = STATE.cart.find((i) => i.product.id === prod.id || (prod.ean && i.product.ean === prod.ean));
+
+      host.innerHTML =
+        '<div class="panel" style="margin:0;display:flex;flex-direction:column;gap:10px;">' +
+          '<div style="display:flex;gap:10px;align-items:center;">' +
+            (imgUrl ? '<img src="' + esc(imgUrl) + '" alt="' + esc(prod.display_name) + '" style="width:54px;height:54px;object-fit:contain;border-radius:10px;border:1px solid var(--border);background:#fff;padding:4px;" data-hide-on-err="1">' : '') +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:3px;">' +
+                '<span class="tag">EAN ' + esc(res.ean) + '</span>' +
+                (prod.measure_label ? '<span class="tag sky">' + esc(prod.measure_label) + '</span>' : '') +
+                (res.elapsed_ms ? '<span class="tag">' + res.elapsed_ms + 'ms</span>' : '') +
+              '</div>' +
+              '<div style="font-size:14px;font-weight:900;line-height:1.25;">' + esc(prod.display_name) + '</div>' +
+            '</div>' +
+          '</div>' +
+
+          // Price at USER'S CURRENT STORE hero box
+          '<div class="scan-store-hero ' + heroCls + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
+              '<div>' +
+                '<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--text-2);">Precio en ' + esc(STATE.currentStore) + '</div>' +
+                (curOffer
+                  ? '<div style="font-size:26px;font-weight:900;line-height:1.1;margin-top:2px;">' + fmtArs(curOffer.price) + '</div>' +
+                    (curOffer.unit_price ? '<div style="font-size:11px;color:var(--muted);font-weight:700;">' + fmtArs(curOffer.unit_price) + ' ' + esc(curOffer.unit_price_label || '') + (curOffer.promo_text ? ' · ' + esc(curOffer.promo_text) : '') + '</div>' : '')
+                  : '<div style="font-size:14px;font-weight:900;margin-top:3px;color:var(--text);">No publicado online en este local</div>') +
+              '</div>' +
+              '<span class="tag ' + (cs.verdict === 'best' ? 'emerald' : cs.verdict === 'cheaper_elsewhere' ? 'amber' : 'sky') + '" style="font-size:11px;">' +
+                (cs.verdict === 'best' ? '★ Mejor precio' : cs.verdict === 'cheaper_elsewhere' ? '⚠ Hay más barato' : 'Comparar') +
+              '</span>' +
+            '</div>' +
+            '<div style="margin-top:6px;font-size:12px;font-weight:800;">' + esc(cs.verdict_title) + '</div>' +
+            (cs.verdict_detail ? '<div style="font-size:11.5px;color:var(--text-2);margin-top:2px;">' + esc(cs.verdict_detail) + '</div>' : '') +
+
+            // Optional shelf-price override / entry for the physical label you see in the aisle
+            '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-strong);display:flex;gap:6px;align-items:center;">' +
+              '<input type="text" inputmode="decimal" id="shelf-price-inp" class="input-std" style="flex:1;padding:6px 9px;font-size:12px;" placeholder="' + (curOffer ? '¿Otro precio en etiqueta? ($)' : 'Ingresá el precio de la góndola ($)') + '" />' +
+              '<button type="button" class="btn-outline" style="min-height:32px;padding:4px 10px;font-size:11px;white-space:nowrap;" data-act="apply-shelf-price">Aplicar $</button>' +
+            '</div>' +
+          '</div>' +
+
+          // Price comparison in OTHER STORES
+          (otherOffers.length
+            ? '<div>' +
+                '<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:6px;">En otros comercios (' + otherOffers.length + ')</div>' +
+                '<div style="display:flex;flex-direction:column;gap:5px;max-height:175px;overflow-y:auto;">' +
+                  otherOffers.map((o) => {
+                    const diff = curOffer ? Math.round(o.price - curOffer.price) : null;
+                    const cheaper = diff !== null && diff < 0;
+                    const badge = getBadge(o);
+                    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;border:1px solid ' + (cheaper ? 'var(--emerald-border)' : 'var(--border)') + ';background:' + (cheaper ? 'var(--emerald-soft)' : 'var(--bg)') + ';">' +
+                      '<div style="min-width:0;flex:1;">' +
+                        '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
+                          '<strong style="font-size:12px;">' + esc(o.store_name) + '</strong>' +
+                          '<span class="tag ' + badge.cls + '">' + badge.label + '</span>' +
+                          (o.is_best_price ? '<span class="tag emerald">Más barato</span>' : '') +
+                        '</div>' +
+                        (o.promo_text ? '<div style="font-size:10.5px;color:var(--amber);font-weight:700;">' + esc(o.promo_text) + '</div>' : '') +
+                      '</div>' +
+                      '<div style="text-align:right;flex-shrink:0;">' +
+                        '<div style="font-size:13.5px;font-weight:900;color:' + (cheaper || o.is_best_price ? 'var(--emerald-dark)' : 'var(--text)') + ';">' + fmtArs(o.price) + '</div>' +
+                        (diff !== null && diff !== 0
+                          ? '<div style="font-size:10.5px;font-weight:800;color:' + (cheaper ? 'var(--emerald-dark)' : 'var(--muted)') + ';">' + (cheaper ? ('−' + fmtArs(Math.abs(diff))) : ('+' + fmtArs(diff))) + '</div>'
+                          : '') +
+                      '</div>' +
+                    '</div>';
+                  }).join('') +
+                '</div>' +
+              '</div>'
+            : '') +
+
+          // Action bar: Quantity + Add to Cart + Scan Next + Open Cart
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;">' +
+            '<div class="stepper">' +
+              '<button type="button" class="step-btn" data-act="scan-qty" data-val="' + Math.max(1, STATE.scannerQty - 1) + '">−</button>' +
+              '<span class="step-val">' + STATE.scannerQty + '</span>' +
+              '<button type="button" class="step-btn plus" data-act="scan-qty" data-val="' + (STATE.scannerQty + 1) + '">+</button>' +
+            '</div>' +
+            '<button type="button" class="btn-emerald" style="flex:1;min-height:42px;" data-act="add-scanned" ' + (!offers.length ? 'disabled' : '') + '>' +
+              (inCartEntry ? ('+ Sumar más (tenés ' + inCartEntry.qty + ')') : '+ Sumar al Changuito') +
+            '</button>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn-outline" style="flex:1;min-height:36px;" data-act="scan-next">📷 Escanear otro</button>' +
+            '<button type="button" class="btn-dark" style="flex:1;min-height:36px;" data-act="scan-goto-cart">🛒 Ver Changuito (' + STATE.cart.reduce((a, i) => a + i.qty, 0) + ')</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    function openScannerModal() {
+      STATE.scannerOpen = true;
+      renderScannerStoreSelector();
+      renderScannerResult();
+      document.getElementById('scanner-modal').classList.add('open');
+      setTimeout(() => {
+        if (STATE.scannerOpen) startScannerCamera();
+      }, 120);
+    }
+
+    function closeScannerModal() {
+      STATE.scannerOpen = false;
+      stopScannerCamera();
+      document.getElementById('scanner-modal').classList.remove('open');
+    }
+
+    function renderCartModal() {
+      const a = computeAnalytics();
+      const totalUnits = STATE.cart.reduce((s, i) => s + i.qty, 0);
+      document.getElementById('cart-subtitle').textContent = STATE.cart.length + ' productos (' + totalUnits + ' unid.) · Comparando desde ' + STATE.currentStore;
+      const body = document.getElementById('cart-body');
+
+      const storeOpts = Array.from(new Set([...QUICK_STORES, ...(SNAPSHOT.stores || []).map((s) => s.name)]));
+      const storeBarHtml =
+        '<div class="store-bar" style="margin-bottom:12px;">' +
+          '<div class="store-bar-row">' +
+            '<label style="font-size:11.5px;font-weight:800;white-space:nowrap;">📍 Comprando en:</label>' +
+            '<select class="input-std" style="flex:1;min-width:140px;font-weight:800;padding:6px 9px;font-size:12px;" data-act="set-current-store">' +
+              storeOpts.map((n) => '<option value="' + esc(n) + '"' + (n === STATE.currentStore ? ' selected' : '') + '>' + esc(n) + '</option>').join('') +
+            '</select>' +
+            '<button type="button" class="btn-scan" style="min-height:34px;padding:6px 10px;font-size:11.5px;" data-act="open-scanner-from-cart">' + ICONS.barcode + ' Escanear</button>' +
+          '</div>' +
+        '</div>';
+
+      if (!STATE.cart.length) {
+        body.innerHTML = storeBarHtml +
+          '<div style="text-align:center;padding:34px 16px;color:var(--muted);font-size:13px;">' +
+            '<div style="font-weight:800;color:var(--text);margin-bottom:6px;">Tu changuito está vacío</div>' +
+            'Escaneá códigos de barras en la góndola o sumá productos desde el Buscador para ver su precio acá y en los demás comercios de Rosario.' +
+            '<div style="margin-top:14px;"><button type="button" class="btn-scan" data-act="open-scanner-from-cart">' + ICONS.barcode + ' Abrir Escáner con Cámara</button></div>' +
+          '</div>';
+        return;
+      }
+
+      // Compute total specifically in the user's CURRENT STORE vs Best Alternative / Smart Split
+      let curStoreTotal = 0;
+      let curStoreCovered = 0;
+      STATE.cart.forEach((c) => {
+        const curOff = (c.product.offers || []).find((o) => storeMatchesName(o.store_name, STATE.currentStore));
+        if (curOff) {
+          curStoreTotal += curOff.price * c.qty;
+          curStoreCovered += 1;
+        }
+      });
+      const bestSingle = a.storeTotals && a.storeTotals[0] ? a.storeTotals[0] : null;
+      const smartTotal = a.smartSplit ? a.smartSplit.total : (bestSingle ? bestSingle.net : 0);
+      const diffVsSmart = curStoreCovered === STATE.cart.length && smartTotal > 0 ? Math.round(curStoreTotal - smartTotal) : 0;
+
+      const curStoreBanner =
+        '<div class="kpi-dark" style="margin-bottom:10px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
+            '<div>' +
+              '<div style="font-size:11px;font-weight:700;opacity:.85;">Total en ' + esc(STATE.currentStore) + ' (' + curStoreCovered + '/' + STATE.cart.length + ' ítems)</div>' +
+              '<div style="font-size:24px;font-weight:900;">' + (curStoreCovered > 0 ? fmtArs(curStoreTotal) : 'Sin precios online') + '</div>' +
+            '</div>' +
+            (diffVsSmart > 0
+              ? '<div style="text-align:right;"><div style="font-size:10.5px;opacity:.85;">En otros ahorrás</div><div style="font-size:17px;font-weight:900;color:#34d399;">' + fmtArs(diffVsSmart) + '</div></div>'
+              : (curStoreCovered === STATE.cart.length && curStoreCovered > 0 ? '<span class="tag emerald" style="background:#059669;color:#fff;border-color:#059669;">★ Conveniente</span>' : '')) +
+          '</div>' +
+          (bestSingle && !storeMatchesName(bestSingle.store_name, STATE.currentStore)
+            ? '<div style="margin-top:6px;font-size:11px;opacity:.9;border-top:1px solid rgba(255,255,255,.15);padding-top:6px;">Mejor 1 solo local: <strong>' + esc(bestSingle.store_name) + '</strong> (' + fmtArs(bestSingle.net) + ' · ' + bestSingle.covered + '/' + STATE.cart.length + ')</div>'
+            : '') +
+        '</div>';
+
       body.innerHTML =
-        (a.smartSplit ? '<div class="kpi-green" style="margin-bottom:12px;"><div style="font-size:11px;font-weight:700;opacity:.9;">Compra Inteligente (' + a.smartSplit.stops.length + ' parada/s)</div><div style="font-size:26px;font-weight:900;">' + fmtArs(a.smartSplit.total) + '</div><div style="font-size:11.5px;">Ahorrás ' + fmtArs(a.smartSavings) + ' (' + a.smartSavingsPct + '%)</div></div>' : '') +
+        storeBarHtml +
+        curStoreBanner +
+        (a.smartSplit ? '<div class="kpi-green" style="margin-bottom:12px;"><div style="font-size:11px;font-weight:700;opacity:.9;">Compra Inteligente (' + a.smartSplit.stops.length + ' parada/s con promos)</div><div style="font-size:24px;font-weight:900;">' + fmtArs(a.smartSplit.total) + '</div><div style="font-size:11.5px;">Ahorrás ' + fmtArs(a.smartSavings) + ' (' + a.smartSavingsPct + '%)</div></div>' : '') +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
-          '<button type="button" class="btn-emerald" style="flex:1;" data-act="goto-totals">Ver tickets y promos</button>' +
+          '<button type="button" class="btn-emerald" style="flex:1;" data-act="goto-totals">Tickets y promos</button>' +
           '<button type="button" class="btn-indigo" data-act="requote-cart">' + (STATE.requotingCart ? '...' : '↻ En vivo') + '</button>' +
           '<button type="button" class="btn-outline" data-act="share-wa">Compartir</button>' +
         '</div>' +
-        STATE.cart.map((c) =>
-          '<div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-            '<div style="min-width:0;flex:1;"><div style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(c.product.display_name) + '</div>' +
-            '<div style="font-size:11px;color:var(--muted);">Mejor: <strong style="color:var(--emerald-dark);">' + fmtArs(c.product.best_price) + '</strong> (' + esc(c.product.best_store_name) + ')</div></div>' +
-            '<div class="stepper"><button type="button" class="step-btn" data-act="qty" data-id="' + esc(c.product.id) + '" data-val="' + (c.qty - 1) + '">−</button><span class="step-val">' + c.qty + '</span><button type="button" class="step-btn plus" data-act="qty" data-id="' + esc(c.product.id) + '" data-val="' + (c.qty + 1) + '">+</button></div>' +
-          '</div>'
-        ).join('');
+        STATE.cart.map((c) => {
+          const sortedOffers = (c.product.offers || []).slice().sort((x, y) => x.price - y.price);
+          const curOffer = sortedOffers.find((o) => storeMatchesName(o.store_name, STATE.currentStore)) || null;
+          const otherOffers = sortedOffers.filter((o) => o !== curOffer);
+
+          return '<div class="cart-item-card">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<div style="min-width:0;flex:1;">' +
+                '<div style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(c.product.display_name) + '</div>' +
+                '<div style="font-size:11.5px;margin-top:2px;">' +
+                  (curOffer
+                    ? '<span style="color:var(--sky);font-weight:800;">En ' + esc(STATE.currentStore) + ': ' + fmtArs(curOffer.price) + (c.qty > 1 ? ' (' + fmtArs(curOffer.price * c.qty) + ')' : '') + '</span>'
+                    : '<span style="color:var(--muted);">No publicado en ' + esc(STATE.currentStore) + ' · Mejor: <strong style="color:var(--emerald-dark);">' + fmtArs(c.product.best_price) + '</strong> (' + esc(c.product.best_store_name) + ')</span>') +
+                '</div>' +
+              '</div>' +
+              '<div class="stepper"><button type="button" class="step-btn" data-act="qty" data-id="' + esc(c.product.id) + '" data-val="' + (c.qty - 1) + '">−</button><span class="step-val">' + c.qty + '</span><button type="button" class="step-btn plus" data-act="qty" data-id="' + esc(c.product.id) + '" data-val="' + (c.qty + 1) + '">+</button></div>' +
+            '</div>' +
+            (otherOffers.length
+              ? '<div class="cart-other-list">' +
+                  '<span style="font-size:10px;font-weight:800;color:var(--muted);width:100%;margin-bottom:1px;">Otros comercios:</span>' +
+                  otherOffers.slice(0, 6).map((o) => {
+                    const diff = curOffer ? Math.round(o.price - curOffer.price) : null;
+                    const isCheaper = diff !== null ? diff < 0 : o.is_best_price;
+                    return '<span class="cart-other-pill ' + (isCheaper ? 'cheaper' : '') + '">' +
+                      (o.is_best_price ? '★ ' : '') + esc(o.store_name.replace(/ Rosario$/i, '').replace(/^Supermercados /i, '')) + ' ' + fmtArs(o.price) +
+                      (diff !== null && diff !== 0 ? ' (' + (diff < 0 ? ('−' + fmtArs(Math.abs(diff))) : ('+' + fmtArs(diff))) + ')' : '') +
+                    '</span>';
+                  }).join('') +
+                '</div>'
+              : '') +
+          '</div>';
+        }).join('');
     }
 
     function render() {
@@ -2611,6 +3453,7 @@ function renderStandaloneHtml(snapshot) {
       if (e.key === 'Escape') {
         closeCart();
         closeApiModal();
+        closeScannerModal();
         STATE.showAc = false;
         updateAcHost();
       }
@@ -2639,9 +3482,43 @@ function renderStandaloneHtml(snapshot) {
       const src = el.getAttribute('data-src');
 
       if (act === 'backdrop-close') {
-        if (e.target === el) { if (val === 'cart') closeCart(); else if (val === 'api') closeApiModal(); }
+        if (e.target === el) {
+          if (val === 'cart') closeCart();
+          else if (val === 'api') closeApiModal();
+          else if (val === 'scanner') closeScannerModal();
+        }
         return;
       }
+      if (act === 'open-scanner') { openScannerModal(); return; }
+      if (act === 'open-scanner-from-cart') { closeCart(); openScannerModal(); return; }
+      if (act === 'close-scanner') { closeScannerModal(); return; }
+      if (act === 'toggle-torch') { toggleTorch(); return; }
+      if (act === 'toggle-camera') {
+        if (STATE.scannerCameraRunning) {
+          stopScannerCamera().then(() => {
+            const st = document.getElementById('scanner-cam-status');
+            if (st) { st.style.display = 'block'; st.textContent = 'Cámara en pausa · Tocá "Escanear otro" para reanudar'; }
+          });
+        } else {
+          startScannerCamera();
+        }
+        return;
+      }
+      if (act === 'pick-quick-store') { setCurrentStore(val); return; }
+      if (act === 'scan-sample') { stopScannerCamera().finally(() => lookupScannedEan(val, false)); return; }
+      if (act === 'scan-qty') { STATE.scannerQty = Math.max(1, Number(val) || 1); renderScannerResult(); return; }
+      if (act === 'apply-shelf-price') { applyCustomShelfPrice(); return; }
+      if (act === 'add-scanned') { addScannedProductToCart(); return; }
+      if (act === 'scan-next') {
+        STATE.scannerResult = null;
+        STATE.scannerError = '';
+        STATE.scannerLastEan = '';
+        STATE.scannerQty = 1;
+        renderScannerResult();
+        startScannerCamera();
+        return;
+      }
+      if (act === 'scan-goto-cart') { closeScannerModal(); openCart(); return; }
       if (act === 'tab') { setTab(val); return; }
       if (act === 'toggle-theme') {
         STATE.theme = STATE.theme === 'dark' ? 'light' : 'dark';
@@ -2765,6 +3642,7 @@ function renderStandaloneHtml(snapshot) {
       const el = e.target;
       const act = el.getAttribute && el.getAttribute('data-act');
       if (act === 'search-sort') { STATE.searchSort = el.value; updateSearchResultsHost(); }
+      else if (act === 'set-current-store') { setCurrentStore(el.value); }
       else if (act === 'butchery-sort') { STATE.butcherySort = el.value; render(); }
       else if (act === 'sepa-upload-file') {
         const file = el.files && el.files[0];
@@ -2830,6 +3708,12 @@ function renderStandaloneHtml(snapshot) {
         e.preventDefault();
         const inp = document.getElementById('q-inp');
         doSearch(inp ? inp.value : STATE.query, false);
+      } else if (e.target && e.target.id === 'manual-ean-form') {
+        e.preventDefault();
+        const inp = document.getElementById('manual-ean-input');
+        const digits = String(inp ? inp.value : '').replace(/\\D/g, '');
+        if (digits.length < 8) { showToast('Ingresá un código de barras válido (8 a 14 dígitos)'); return; }
+        stopScannerCamera().finally(() => lookupScannedEan(digits, false));
       } else if (e.target && e.target.id === 'manual-item-form') {
         e.preventDefault();
         const name = document.getElementById('man-name').value.trim();
