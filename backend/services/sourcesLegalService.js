@@ -25,6 +25,14 @@ const SOURCE_META_BY_ADAPTER = {
     notes:
       'Consulta puntual con caché de 4 horas y atribución directa a tyna.com.ar.',
   },
+  woocommerce_api: {
+    method_label: 'API pública WooCommerce Store v1 JSON (solo lectura)',
+    endpoint_hint: '/wp-json/wc/store/v1/products?search={consulta}',
+    auth_policy: 'Solo endpoints públicos Store API v1 expuestos para el catálogo web sin sesión.',
+    risk_level: 'medio',
+    notes:
+      'Lectura puntual de precios minoristas públicos en comercios exclusivos de Rosario con rate-limit por dominio, caché SWR y enlace directo al producto.',
+  },
   distributor_file: {
     method_label: 'Planilla CSV/Excel cargada voluntariamente por el usuario',
     endpoint_hint: 'Carga local (POST /api/distributors/upload o navegador)',

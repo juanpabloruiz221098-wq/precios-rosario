@@ -2,6 +2,7 @@ const { getAllStores } = require('../db/database');
 const { searchVtexStore } = require('../adapters/vtexAdapter');
 const { searchRosarioHtmlStore } = require('../adapters/rosarioHtmlAdapter');
 const { searchTynaStore } = require('../adapters/tynaAdapter');
+const { searchWooCommerceStore } = require('../adapters/woocommerceAdapter');
 const {
   loadDemoDistributorIfEmpty,
   searchDistributors,
@@ -21,11 +22,13 @@ async function runDiagnostics() {
   const vtexStores = stores.filter((s) => s.adapter_type === 'vtex');
   const htmlStores = stores.filter((s) => s.adapter_type === 'rosario_html');
   const tynaStores = stores.filter((s) => s.adapter_type === 'tyna_api');
+  const wcStores = stores.filter((s) => s.adapter_type === 'woocommerce_api');
 
   const tasks = [
     ...vtexStores.map((s) => searchVtexStore(s, query, { limit: 15, allowFallback: true })),
     ...htmlStores.map((s) => searchRosarioHtmlStore(s, query, { limit: 15, allowFallback: true })),
     ...tynaStores.map((s) => searchTynaStore(s, query, { limit: 15, allowFallback: true })),
+    ...wcStores.map((s) => searchWooCommerceStore(s, query, { limit: 15 })),
     Promise.resolve(searchDistributors(query)),
   ];
 

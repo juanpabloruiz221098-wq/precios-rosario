@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "estado": true,
+      "titulo": "YERBA PLAYADITO *1000 gr. (UNI)",
+      "marca": "Playadito",
+      "bar_code": "7793704000928",
+      "price": 4250,
+      "stock": 40,
+      "sap_uom_code": "UNIDAD",
+      "slug": "yerba-playadito-1000g",
+      "atributos": [
+        { "codigo": "sap_base_qty", "valor": "1" },
+        { "codigo": "sap_u_bulto", "valor": "10" }
+      ],
+      "media": {
+        "imagenes": ["https://cdn.tyna.com.ar/playadito1kg.jpg"]
+      }
+    },
+    {
+      "estado": true,
+      "titulo": "COCA COLA ORIGINAL 6*2250 cc. (BUL)",
+      "marca": "Coca Cola",
+      "bar_code": "7790895000997",
+      "price": 17400,
+      "stock": 18,
+      "sap_uom_code": "BULTO",
+      "slug": "coca-cola-2250-bulto",
+      "promocion": {
+        "activa": true,
+        "tipo": "descuento",
+        "descripcion": "Promo Mayorista Tyna"
+      },
+      "atributos": [
+        { "codigo": "sap_base_qty", "valor": "6" },
+        { "codigo": "sap_u_bulto", "valor": "6" }
+      ],
+      "media": {
+        "imagenes": ["https://cdn.tyna.com.ar/coca225.jpg"]
+      }
+    }
+  ]
+}

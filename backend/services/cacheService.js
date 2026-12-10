@@ -6,9 +6,105 @@ const {
 const { searchVtexStore } = require('../adapters/vtexAdapter');
 const { searchRosarioHtmlStore } = require('../adapters/rosarioHtmlAdapter');
 const { searchTynaStore } = require('../adapters/tynaAdapter');
+const { searchWooCommerceStore } = require('../adapters/woocommerceAdapter');
 const { searchDistributors } = require('../adapters/distributorExcelAdapter');
 const { matchAndGroupProducts } = require('./matcher');
 const { recordCacheMetric } = require('./circuitBreaker');
+
+const HAS_OUTBOUND_PROXY = Boolean(
+  process.env.HTTPS_PROXY ||
+    process.env.HTTP_PROXY ||
+    process.env.https_proxy ||
+    process.env.http_proxy
+);
+const LIVE_SEARCH_CONCURRENCY = process.env.RENDER && !HAS_OUTBOUND_PROXY ? 8 : 5;
+
+const STORE_PRIORITY_ORDER = [
+  'la gallega',
+  'la reina',
+  'carrefour rosario',
+  'disco rosario',
+  'jumbo rosario',
+  'vea rosario',
+  'changomâs rosario',
+  'supermercados día rosario',
+  'imán mayorista',
+  'tyna mayorista',
+  'almacén saludable rosario',
+  'vinoteca campos rosario',
+  'amprowine rosario',
+  'supermercados josimar',
+  'supermercados toledo',
+  'farmacity rosario',
+  'simplicity',
+  'perfumerías pigmento',
+  'farmaplus',
+  'supermercados dar',
+  'supermercados arcoiris',
+  'hiper libertad rosario',
+];
+
+function getStorePriority(name) {
+  const idx = STORE_PRIORITY_ORDER.indexOf(String(name || '').toLowerCase());
+  return idx === -1 ? 99 : idx;
+}
+
+function buildLiveSearchTasks(stores, cleanQuery, { distributorsFirst = false } = {}) {
+  const ordered = [...stores].sort(
+    (a, b) => getStorePriority(a.name) - getStorePriority(b.name)
+  );
+  const webTasks = [];
+  for (const store of ordered) {
+    if (store.adapter_type === 'vtex') {
+      webTasks.push({
+        label: store.name,
+        run: () => searchVtexStore(store, cleanQuery, { limit: 20, allowFallback: true }),
+      });
+    } else if (store.adapter_type === 'rosario_html') {
+      webTasks.push({
+        label: store.name,
+        run: () => searchRosarioHtmlStore(store, cleanQuery, { limit: 24, allowFallback: true }),
+      });
+    } else if (store.adapter_type === 'tyna_api') {
+      webTasks.push({
+        label: store.name,
+        run: () => searchTynaStore(store, cleanQuery, { limit: 20, allowFallback: true }),
+      });
+    } else if (store.adapter_type === 'woocommerce_api') {
+      webTasks.push({
+        label: store.name,
+        run: () => searchWooCommerceStore(store, cleanQuery, { limit: 18 }),
+      });
+    }
+  }
+
+  const distTask = {
+    label: 'Distribuidoras Rosario',
+    run: () => Promise.resolve(searchDistributors(cleanQuery)),
+  };
+
+  return distributorsFirst ? [distTask, ...webTasks] : [...webTasks, distTask];
+}
+
+async function runWithConcurrency(tasks, concurrency, onComplete) {
+  const limit = Math.max(1, Math.min(concurrency, tasks.length || 1));
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < tasks.length) {
+      const idx = cursor++;
+      const task = tasks[idx];
+      try {
+        const value = await task.run();
+        onComplete({ status: 'fulfilled', value, task, index: idx });
+      } catch (reason) {
+        onComplete({ status: 'rejected', reason, task, index: idx });
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: limit }, () => worker()));
+}
 
 const CACHE_TTL_MS = 4 * 60 * 60 * 1000; // 4 horas fresco
 const STALE_MAX_AGE_MS = 48 * 60 * 60 * 1000; // Hasta 48h usable como stale-while-revalidate
@@ -202,36 +298,13 @@ async function executeLiveFetch(rawQuery, queryKey) {
   const isEanQuery = /^\d{8,14}$/.test(cleanQuery);
 
   const stores = getAllStores();
-  const vtexStores = stores.filter((s) => s.adapter_type === 'vtex');
-  const htmlStores = stores.filter((s) => s.adapter_type === 'rosario_html');
-  const tynaStores = stores.filter((s) => s.adapter_type === 'tyna_api');
-
-  const tasks = [
-    ...vtexStores.map((store) => ({
-      label: store.name,
-      promise: searchVtexStore(store, cleanQuery, { limit: 20, allowFallback: true }),
-    })),
-    ...htmlStores.map((store) => ({
-      label: store.name,
-      promise: searchRosarioHtmlStore(store, cleanQuery, { limit: 24, allowFallback: true }),
-    })),
-    ...tynaStores.map((store) => ({
-      label: store.name,
-      promise: searchTynaStore(store, cleanQuery, { limit: 20, allowFallback: true }),
-    })),
-    {
-      label: 'Distribuidoras Rosario',
-      promise: Promise.resolve(searchDistributors(cleanQuery)),
-    },
-  ];
-
-  const settled = await Promise.allSettled(tasks.map((t) => t.promise));
+  const tasks = buildLiveSearchTasks(stores, cleanQuery, { distributorsFirst: false });
 
   const allItems = [];
   const adapterStatuses = [];
 
-  settled.forEach((outcome, index) => {
-    const taskMeta = tasks[index];
+  await runWithConcurrency(tasks, LIVE_SEARCH_CONCURRENCY, (outcome) => {
+    const taskMeta = outcome.task;
     if (outcome.status === 'fulfilled' && outcome.value) {
       const { items = [], status } = outcome.value;
       allItems.push(...items);
@@ -436,28 +509,7 @@ async function searchLiveStreaming(rawQuery, { forceRefresh = false, onProgress 
   recordCacheMetric('miss');
   const isEanQuery = /^\d{8,14}$/.test(cleanQuery);
   const stores = getAllStores();
-  const vtexStores = stores.filter((s) => s.adapter_type === 'vtex');
-  const htmlStores = stores.filter((s) => s.adapter_type === 'rosario_html');
-  const tynaStores = stores.filter((s) => s.adapter_type === 'tyna_api');
-
-  const tasks = [
-    {
-      label: 'Distribuidoras Rosario',
-      promise: Promise.resolve(searchDistributors(cleanQuery)),
-    },
-    ...vtexStores.map((store) => ({
-      label: store.name,
-      promise: searchVtexStore(store, cleanQuery, { limit: 20, allowFallback: true }),
-    })),
-    ...htmlStores.map((store) => ({
-      label: store.name,
-      promise: searchRosarioHtmlStore(store, cleanQuery, { limit: 24, allowFallback: true }),
-    })),
-    ...tynaStores.map((store) => ({
-      label: store.name,
-      promise: searchTynaStore(store, cleanQuery, { limit: 20, allowFallback: true }),
-    })),
-  ];
+  const tasks = buildLiveSearchTasks(stores, cleanQuery, { distributorsFirst: true });
 
   const allItems = [];
   const adapterStatuses = [];
@@ -471,41 +523,37 @@ async function searchLiveStreaming(rawQuery, { forceRefresh = false, onProgress 
 
   emit({ type: 'start', total_sources: totalTasks, query: cleanQuery });
 
-  await Promise.all(
-    tasks.map(async (taskMeta) => {
-      try {
-        const value = await taskMeta.promise;
-        if (value) {
-          const { items = [], status } = value;
-          if (items.length) allItems.push(...items);
-          if (status) adapterStatuses.push(status);
-        }
-      } catch (err) {
-        const errMsg = err ? err.message : 'Error desconocido';
-        adapterStatuses.push({
-          store_name: taskMeta.label,
-          adapter: 'unknown',
-          status: 'error',
-          item_count: 0,
-          is_fallback: false,
-          message: errMsg,
-        });
-      } finally {
-        completed += 1;
-        const groupedPartial = matchAndGroupProducts(allItems);
-        emit({
-          type: 'chunk',
-          completed,
-          total_sources: totalTasks,
-          last_source: taskMeta.label,
-          total_products: groupedPartial.length,
-          total_offers: groupedPartial.reduce((acc, g) => acc + g.offers.length, 0),
-          results: groupedPartial,
-          adapter_statuses: adapterStatuses,
-        });
-      }
-    })
-  );
+  await runWithConcurrency(tasks, LIVE_SEARCH_CONCURRENCY, (outcome) => {
+    const taskMeta = outcome.task;
+    if (outcome.status === 'fulfilled' && outcome.value) {
+      const { items = [], status } = outcome.value;
+      if (items.length) allItems.push(...items);
+      if (status) adapterStatuses.push(status);
+    } else {
+      const errMsg = outcome.reason ? outcome.reason.message : 'Error desconocido';
+      adapterStatuses.push({
+        store_name: taskMeta.label,
+        adapter: 'unknown',
+        status: 'error',
+        item_count: 0,
+        is_fallback: false,
+        message: errMsg,
+      });
+    }
+
+    completed += 1;
+    const groupedPartial = matchAndGroupProducts(allItems);
+    emit({
+      type: 'chunk',
+      completed,
+      total_sources: totalTasks,
+      last_source: taskMeta.label,
+      total_products: groupedPartial.length,
+      total_offers: groupedPartial.reduce((acc, g) => acc + g.offers.length, 0),
+      results: groupedPartial,
+      adapter_statuses: adapterStatuses,
+    });
+  });
 
   persistNormalizedOffers(allItems);
   const groupedResults = matchAndGroupProducts(allItems);

@@ -44,12 +44,41 @@ const INITIAL_STORES = [
     base_url: 'https://www.arcoirisencasa.com.ar',
     adapter_type: 'rosario_html',
   },
-  // Cadenas Nacionales en Rosario
+  // Comercios Exclusivos de Rosario (API Pública WooCommerce en vivo)
+  {
+    name: 'Almacén Saludable Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Salta 2055 · Dietética y Almacén)',
+    base_url: 'https://almacensaludablerosario.com',
+    adapter_type: 'woocommerce_api',
+  },
+  {
+    name: 'Vinoteca Campos Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Sucursales · Bebidas y Vinos)',
+    base_url: 'https://vinotecacampos.com.ar',
+    adapter_type: 'woocommerce_api',
+  },
+  {
+    name: 'AmproWINE Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Proveeduría, Vinos y Delicatessen)',
+    base_url: 'https://amprowine.com.ar',
+    adapter_type: 'woocommerce_api',
+  },
+  // Cadenas Nacionales en Rosario y Referencia Online (API Pública VTEX)
   {
     name: 'Carrefour Rosario',
     type: 'supermercado',
     zone: 'Rosario',
     base_url: 'https://www.carrefour.com.ar',
+    adapter_type: 'vtex',
+  },
+  {
+    name: 'Disco Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Grupo Cencosud)',
+    base_url: 'https://www.disco.com.ar',
     adapter_type: 'vtex',
   },
   {
@@ -78,6 +107,48 @@ const INITIAL_STORES = [
     type: 'supermercado',
     zone: 'Rosario',
     base_url: 'https://diaonline.supermercadosdia.com.ar',
+    adapter_type: 'vtex',
+  },
+  {
+    name: 'Supermercados Josimar',
+    type: 'supermercado',
+    zone: 'Cadena Nacional (Súper y Carnicería)',
+    base_url: 'https://www.josimar.com.ar',
+    adapter_type: 'vtex',
+  },
+  {
+    name: 'Supermercados Toledo',
+    type: 'supermercado',
+    zone: 'Cadena Nacional (Súper y Carnicería)',
+    base_url: 'https://www.toledodigital.com.ar',
+    adapter_type: 'vtex',
+  },
+  {
+    name: 'Farmacity Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Farmacia, Higiene y Perfumería)',
+    base_url: 'https://www.farmacity.com',
+    adapter_type: 'vtex',
+  },
+  {
+    name: 'Simplicity',
+    type: 'supermercado',
+    zone: 'Rosario / Online (Perfumería y Hogar)',
+    base_url: 'https://www.simplicity.com.ar',
+    adapter_type: 'vtex',
+  },
+  {
+    name: 'Perfumerías Pigmento',
+    type: 'supermercado',
+    zone: 'Cadena Nacional (Perfumería e Higiene)',
+    base_url: 'https://www.perfumeriaspigmento.com.ar',
+    adapter_type: 'vtex',
+  },
+  {
+    name: 'FarmaPlus',
+    type: 'supermercado',
+    zone: 'Cadena Nacional (Farmacia y Cuidado Personal)',
+    base_url: 'https://www.farmaplus.com.ar',
     adapter_type: 'vtex',
   },
   {
@@ -373,8 +444,8 @@ const INITIAL_BANK_PROMOS = [
     min_purchase: 0,
     days: [2, 4], // Martes y Jueves
     store_scope: 'cadenas',
-    store_matches: ['carrefour', 'jumbo', 'vea', 'changomâs', 'changomas', 'día', 'dia', 'libertad'],
-    notes: 'Martes y Jueves en Jumbo, Vea, Carrefour, ChangoMâs y Día pagando con MODO. Tope $20.000/mes.',
+    store_matches: ['carrefour', 'disco', 'jumbo', 'vea', 'changomâs', 'changomas', 'día', 'dia', 'libertad'],
+    notes: 'Martes y Jueves en Jumbo, Disco, Vea, Carrefour, ChangoMâs y Día pagando con MODO. Tope $20.000/mes.',
   },
   {
     id: 'credicoop_modo',

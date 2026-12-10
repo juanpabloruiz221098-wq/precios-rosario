@@ -182,13 +182,14 @@ function escapeJsonForScript(obj) {
 
 function renderStandaloneHtml(snapshot) {
   const embeddedJson = escapeJsonForScript(snapshot);
+  const storeCount = Array.isArray(snapshot.stores) ? snapshot.stores.length : 27;
   return `<!DOCTYPE html>
 <html lang="es-AR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Precios Rosario · Comparador en Vivo (Móvil, Tablet y PC)</title>
-  <meta name="description" content="Comparador de precios en vivo en 17 supermercados, carnicerías y mayoristas de Rosario con streaming SSE, promos bancarias y transparencia legal de fuentes." />
+  <meta name="description" content="Comparador de precios en vivo en ${storeCount} comercios, supermercados, carnicerías y mayoristas de Rosario con streaming SSE, promos bancarias y transparencia legal de fuentes." />
   <meta name="theme-color" content="#059669" />
   <meta name="color-scheme" content="light dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -776,7 +777,7 @@ function renderStandaloneHtml(snapshot) {
             <span class="brand-icon">PR</span>
             <span style="min-width:0;display:block;">
               <span class="brand-title" style="display:block;">Precios Rosario</span>
-              <span class="brand-sub" style="display:block;">En vivo · 17 comercios · Carnicería · Legal</span>
+              <span class="brand-sub" style="display:block;">En vivo · ${storeCount} comercios · Carnicería · Legal</span>
             </span>
           </button>
 
@@ -1082,12 +1083,12 @@ function renderStandaloneHtml(snapshot) {
     function getBucket(o) {
       const n = stripAcc(o.store_name || '');
       if (o.store_type === 'mayorista' || o.store_type === 'distribuidora' || o.adapter_type === 'distributor_file' || o.adapter_type === 'tyna_api') return 'mayoristas';
-      if (n.includes('gallega') || n.includes('reina') || n.includes('dar') || n.includes('arcoiris')) return 'rosarinos';
+      if (o.adapter_type === 'woocommerce_api' || o.adapter_type === 'rosario_html' || n.includes('gallega') || n.includes('reina') || n.includes('dar') || n.includes('arcoiris') || n.includes('almacen saludable') || n.includes('vinoteca campos') || n.includes('amprowine')) return 'rosarinos';
       return 'cadenas';
     }
     function getBadge(o) {
       const b = getBucket(o);
-      if (b === 'rosarinos') return { cls: 'sky', label: 'Súper Rosarino' };
+      if (b === 'rosarinos') return { cls: 'sky', label: o.adapter_type === 'woocommerce_api' ? 'Comercio Rosarino' : 'Súper Rosarino' };
       if (b === 'mayoristas') return { cls: 'amber', label: o.store_type === 'mayorista' ? 'Mayorista' : 'Distribuidora' };
       return { cls: 'indigo', label: 'Cadena' };
     }

@@ -79,6 +79,38 @@ const BUTCHERY_STORE_FEEDS = [
       { code: '10216/10221', hintCategory: 'pollo', label: 'Pollo y Aves', maxItems: 40 },
     ],
   },
+  {
+    storeName: 'Disco Rosario',
+    adapter: 'vtex',
+    departments: [
+      { code: '4/55', hintCategory: 'vacuno_parrilla', label: 'Carne Vacuna', maxItems: 50 },
+      { code: '4/60', hintCategory: 'pollo', label: 'Pollos', maxItems: 40 },
+      { code: '4/54', hintCategory: 'cerdo', label: 'Carne de Cerdo', maxItems: 40 },
+      { code: '4/57', hintCategory: 'embutidos_achuras', label: 'Embutidos', maxItems: 40 },
+    ],
+  },
+  {
+    storeName: 'Supermercados Josimar',
+    adapter: 'vtex',
+    departments: [
+      { code: '336/343', hintCategory: 'vacuno_parrilla', label: 'Carne Vacuna', maxItems: 50 },
+      { code: '336/342', hintCategory: 'pollo', label: 'Pollos', maxItems: 40 },
+      { code: '336/339', hintCategory: 'cerdo', label: 'Cerdo', maxItems: 40 },
+      { code: '336/340', hintCategory: 'embutidos_achuras', label: 'Embutidos', maxItems: 40 },
+      { code: '336/337', hintCategory: 'embutidos_achuras', label: 'Achuras y Granja', maxItems: 30 },
+    ],
+  },
+  {
+    storeName: 'Supermercados Toledo',
+    adapter: 'vtex',
+    departments: [
+      { code: '150/248', hintCategory: 'vacuno_parrilla', label: 'Carne Vacuna', maxItems: 50 },
+      { code: '150/249', hintCategory: 'pollo', label: 'Pollo', maxItems: 40 },
+      { code: '150/247', hintCategory: 'cerdo', label: 'Carne Cerdo', maxItems: 40 },
+      { code: '150/252', hintCategory: 'embutidos_achuras', label: 'Embutidos', maxItems: 40 },
+      { code: '150/250', hintCategory: 'embutidos_achuras', label: 'Menudencias', maxItems: 30 },
+    ],
+  },
 ];
 
 const BUTCHERY_CATEGORIES = [
