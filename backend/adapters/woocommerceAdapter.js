@@ -3,7 +3,7 @@ const { normalizeProductItem } = require('../services/normalizer');
 const { withHostRateLimit } = require('../services/rateLimiter');
 const { canAttempt, recordSuccess, recordFailure } = require('../services/circuitBreaker');
 
-const WOOCOMMERCE_TIMEOUT_MS = 7500;
+const WOOCOMMERCE_TIMEOUT_MS = 11500;
 
 const BROWSER_HEADERS = {
   'User-Agent':

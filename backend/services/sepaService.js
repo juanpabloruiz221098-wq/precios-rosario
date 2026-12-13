@@ -2,7 +2,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { httpClient, requestWithRetry } = require('./httpClient');
+const axios = require('axios');
+const { requestWithRetry } = require('./httpClient');
+// Dedicated Axios client for bulk SEPA Open Data downloads so long streams NEVER contend with live store searches
+const sepaHttpClient = axios.create({ maxRedirects: 5 });
 const {
   db,
   upsertStore,
@@ -25,13 +28,14 @@ const CHAIN_NAME_MAP = [
   { re: /\bdar\b|dar\s+en\s+tu\s+casa/i, name: 'Supermercados DAR', type: 'supermercado', url: 'https://www.darentucasa.com.ar' },
   { re: /arco\s*iris/i, name: 'Supermercados Arcoiris', type: 'supermercado', url: 'https://www.arcoirisencasa.com.ar' },
   { re: /carrefour|inc\s+s\.?a\.?/i, name: 'Carrefour Rosario', type: 'supermercado', url: 'https://www.carrefour.com.ar' },
+  { re: /\bdisco\b/i, name: 'Disco Rosario', type: 'supermercado', url: 'https://www.disco.com.ar' },
   { re: /\bjumbo\b/i, name: 'Jumbo Rosario', type: 'supermercado', url: 'https://www.jumbo.com.ar' },
   { re: /\bvea\b/i, name: 'Vea Rosario', type: 'supermercado', url: 'https://www.vea.com.ar' },
   { re: /changom[aâ]s|wal[\s-]*mart|dorinka/i, name: 'ChangoMâs Rosario', type: 'supermercado', url: 'https://www.masonline.com.ar' },
   { re: /\bd[ií]a\b|dia\s+argentina/i, name: 'Supermercados Día Rosario', type: 'supermercado', url: 'https://diaonline.supermercadosdia.com.ar' },
-  { re: /libertad|hiper\s*libertad/i, name: 'Hiper Libertad Rosario', type: 'supermercado', url: 'https://www.laanonima.com.ar' },
+  { re: /libertad|hiper\s*libertad/i, name: 'Hiper Libertad Rosario', type: 'supermercado', url: 'https://www.hiperlibertad.com.ar' },
   { re: /la\s+an[oó]nima|importadora\s+y\s+exportadora\s+de\s+la\s+patagonia/i, name: 'La Anónima Rosario', type: 'supermercado', url: 'https://www.laanonima.com.ar' },
-  { re: /\bcoto\b/i, name: 'Coto Rosario', type: 'supermercado', url: 'https://www.cotodigital3.com.ar' },
+  { re: /\bcoto\b/i, name: 'Coto Rosario', type: 'supermercado', url: 'https://www.cotodigital.com.ar' },
   { re: /\bmakro\b/i, name: 'Makro Rosario', type: 'mayorista', url: 'https://www.makro.com.ar' },
   { re: /micropack|micro\s*go/i, name: 'Micro GO (Micropack)', type: 'mayorista', url: 'https://www.microgo.com.ar' },
   { re: /im[aá]n/i, name: 'Imán Mayorista', type: 'mayorista', url: 'https://www.mayoristaiman.com.ar' },
@@ -48,6 +52,7 @@ const syncState = {
   phase: 'idle',
   dataset_name: '',
   dataset_url: '',
+  current_chain: '',
   downloaded_mb: 0,
   total_mb: 0,
   chains_scanned: 0,
@@ -258,7 +263,7 @@ function resolveCanonicalRosarioStore(banderaName, razonSocial, banderaUrl) {
         type: rule.type,
         zone: 'Rosario (SEPA Oficial)',
         base_url: rule.url,
-        adapter_type: 'distributor_file',
+        adapter_type: 'sepa_official',
       });
     }
   }
@@ -276,7 +281,7 @@ function resolveCanonicalRosarioStore(banderaName, razonSocial, banderaUrl) {
     type: /mayorista/i.test(combined) ? 'mayorista' : 'supermercado',
     zone: 'Rosario (SEPA Oficial)',
     base_url: url,
-    adapter_type: 'distributor_file',
+    adapter_type: 'sepa_official',
   });
 }
 
@@ -602,6 +607,239 @@ function processSingleZipFile(zipPath, { storeNameOverride = '', onChainProgress
   };
 }
 
+/**
+ * True streaming ZIP processor for the daily master SEPA archive (~319 MB).
+ * Reads Local File Headers (PK\x03\x04) on the fly as bytes arrive over HTTP,
+ * writes ONLY one inner chain .zip at a time to a small temp file, imports
+ * Rosario/Gran Rosario (AR-S) prices into SQLite immediately, deletes the temp
+ * file, and keeps RAM/disk usage tiny (even on Render's free 512 MB tier).
+ */
+async function streamProcessSepaMasterZip(
+  readableStream,
+  { storeNameOverride = '', signal = null, onBytes = null, onChainProgress = null } = {}
+) {
+  let state = 'NEED_HEADER';
+  let acc = Buffer.alloc(0);
+  let headerMeta = null;
+  let remainingBody = 0;
+  let tmpInnerPath = null;
+  let tmpInnerFd = null;
+  let downloadedBytes = 0;
+
+  let totalBranches = 0;
+  let totalProducts = 0;
+  const chainSummaryMap = new Map();
+
+  const cleanupTmpInner = () => {
+    if (tmpInnerFd !== null) {
+      try {
+        fs.closeSync(tmpInnerFd);
+      } catch (_e) {}
+      tmpInnerFd = null;
+    }
+    if (tmpInnerPath) {
+      try {
+        if (fs.existsSync(tmpInnerPath)) fs.unlinkSync(tmpInnerPath);
+      } catch (_e) {}
+      tmpInnerPath = null;
+    }
+  };
+
+  const finalizeInnerZip = () => {
+    const entryName = headerMeta ? headerMeta.entryName : '';
+    const method = headerMeta ? headerMeta.method : 0;
+    const savedPath = tmpInnerPath;
+    if (tmpInnerFd !== null) {
+      try {
+        fs.closeSync(tmpInnerFd);
+      } catch (_e) {}
+      tmpInnerFd = null;
+    }
+    tmpInnerPath = null;
+
+    if (!savedPath) return;
+
+    let parseTarget = savedPath;
+    let inflatedPath = null;
+    try {
+      if (method === 8) {
+        const inflated = zlib.inflateRawSync(fs.readFileSync(savedPath));
+        inflatedPath = `${savedPath}.inflated.zip`;
+        fs.writeFileSync(inflatedPath, inflated);
+        parseTarget = inflatedPath;
+      }
+
+      const res = processSingleZipFile(parseTarget, { storeNameOverride });
+      totalBranches += res.rosarioBranches;
+      totalProducts += res.productsImported;
+      for (const c of res.chainsImported) {
+        chainSummaryMap.set(
+          c.store_name,
+          (chainSummaryMap.get(c.store_name) || 0) + c.products_imported
+        );
+      }
+
+      if (res.productsImported > 0) {
+        clearSearchCache();
+      }
+
+      if (typeof onChainProgress === 'function') {
+        onChainProgress({
+          entryName,
+          scannedDelta: 1,
+          rosarioFoundDelta: res.productsImported > 0 ? 1 : 0,
+          productsDelta: res.productsImported,
+          chainsImported: res.chainsImported,
+          rosarioBranches: res.rosarioBranches,
+        });
+      }
+    } catch (innerErr) {
+      // Never abort the entire countrywide SEPA stream because of one malformed inner chain zip
+      console.warn(`[SEPA-STREAM] Omitiendo ZIP interno "${entryName}": ${innerErr.message}`);
+      if (typeof onChainProgress === 'function') {
+        onChainProgress({
+          entryName,
+          scannedDelta: 1,
+          rosarioFoundDelta: 0,
+          productsDelta: 0,
+          chainsImported: [],
+          rosarioBranches: 0,
+        });
+      }
+    } finally {
+      try {
+        if (fs.existsSync(savedPath)) fs.unlinkSync(savedPath);
+      } catch (_e) {}
+      if (inflatedPath) {
+        try {
+          if (fs.existsSync(inflatedPath)) fs.unlinkSync(inflatedPath);
+        } catch (_e) {}
+      }
+    }
+  };
+
+  try {
+    let finishedArchive = false;
+
+    for await (const rawChunk of readableStream) {
+      if (signal && signal.aborted) {
+        throw new Error('Sincronización SEPA cancelada por el usuario.');
+      }
+
+      const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
+      downloadedBytes += chunk.length;
+      if (typeof onBytes === 'function') onBytes(downloadedBytes);
+
+      let offset = 0;
+
+      while (offset < chunk.length && !finishedArchive) {
+        if (state === 'READING_BODY') {
+          const take = Math.min(chunk.length - offset, remainingBody);
+          if (tmpInnerFd !== null && take > 0) {
+            fs.writeSync(tmpInnerFd, chunk, offset, take);
+          }
+          offset += take;
+          remainingBody -= take;
+          if (remainingBody === 0) {
+            finalizeInnerZip();
+            headerMeta = null;
+            state = 'NEED_HEADER';
+          }
+          continue;
+        }
+
+        const needed =
+          state === 'NEED_HEADER'
+            ? 30
+            : headerMeta.nameLen + headerMeta.extraLen;
+        const missing = needed - acc.length;
+        const take = Math.min(chunk.length - offset, missing);
+        acc = acc.length === 0 ? chunk.subarray(offset, offset + take) : Buffer.concat([acc, chunk.subarray(offset, offset + take)]);
+        offset += take;
+
+        if (acc.length < needed) break;
+
+        if (state === 'NEED_HEADER') {
+          const sig = acc.readUInt32LE(0);
+          if (sig === 0x02014b50 || sig === 0x06054b50) {
+            // Reached Central Directory / EOCD: all file entries have been processed
+            finishedArchive = true;
+            break;
+          }
+          if (sig !== 0x04034b50) {
+            throw new Error(`Cabecera ZIP inesperada (0x${sig.toString(16)}) en el stream SEPA.`);
+          }
+          const flags = acc.readUInt16LE(6);
+          const method = acc.readUInt16LE(8);
+          const compSize = acc.readUInt32LE(18);
+          const nameLen = acc.readUInt16LE(26);
+          const extraLen = acc.readUInt16LE(28);
+          if ((flags & 0x08) !== 0) {
+            const err = new Error('SEPA ZIP utiliza data descriptor (fallback a descarga completa).');
+            err.code = 'SEPA_STREAM_NEEDS_DISK';
+            throw err;
+          }
+          headerMeta = { flags, method, compSize, nameLen, extraLen, entryName: '' };
+          acc = Buffer.alloc(0);
+          state = nameLen + extraLen > 0 ? 'NEED_META' : 'READING_BODY';
+          if (state === 'READING_BODY') {
+            remainingBody = compSize;
+            if (remainingBody === 0) {
+              headerMeta = null;
+              state = 'NEED_HEADER';
+            }
+          }
+        } else if (state === 'NEED_META') {
+          const entryName = acc.subarray(0, headerMeta.nameLen).toString('utf8');
+          headerMeta.entryName = entryName;
+          acc = Buffer.alloc(0);
+
+          const isInnerZip =
+            !entryName.endsWith('/') &&
+            /\.zip$/i.test(entryName) &&
+            headerMeta.compSize > 0 &&
+            (headerMeta.method === 0 || headerMeta.method === 8);
+
+          if (isInnerZip) {
+            tmpInnerPath = path.join(
+              os.tmpdir(),
+              `sepa_stream_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.zip`
+            );
+            tmpInnerFd = fs.openSync(tmpInnerPath, 'w');
+          }
+
+          if (headerMeta.compSize === 0) {
+            headerMeta = null;
+            state = 'NEED_HEADER';
+          } else {
+            remainingBody = headerMeta.compSize;
+            state = 'READING_BODY';
+          }
+        }
+      }
+
+      if (finishedArchive) {
+        try {
+          if (typeof readableStream.destroy === 'function') readableStream.destroy();
+        } catch (_e) {}
+        break;
+      }
+    }
+  } finally {
+    cleanupTmpInner();
+  }
+
+  const chainsImported = Array.from(chainSummaryMap.entries()).map(
+    ([store_name, products_imported]) => ({ store_name, products_imported })
+  );
+
+  return {
+    rosarioBranches: totalBranches,
+    chainsImported,
+    productsImported: totalProducts,
+  };
+}
+
 function recordSepaImportRun({ sourceName, datasetDate, rosarioBranches, chainsImported, productsImported }) {
   const now = new Date().toISOString();
   db.prepare(
@@ -639,7 +877,7 @@ async function fetchSepaAvailableDatasets(force = false) {
   try {
     const res = await requestWithRetry(
       () =>
-        httpClient.get(SEPA_CKAN_URL, {
+        sepaHttpClient.get(SEPA_CKAN_URL, {
           timeout: 22000,
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
@@ -766,9 +1004,10 @@ async function startOfficialSepaSync({ resourceUrl = '', datasetName = '' } = {}
 
   const ctrl = new AbortController();
   syncState.running = true;
-  syncState.phase = 'downloading';
+  syncState.phase = 'streaming_rosario';
   syncState.dataset_name = targetName || 'SEPA Diario Oficial';
   syncState.dataset_url = targetUrl;
+  syncState.current_chain = '';
   syncState.downloaded_mb = 0;
   syncState.chains_scanned = 0;
   syncState.rosario_chains_found = 0;
@@ -778,42 +1017,67 @@ async function startOfficialSepaSync({ resourceUrl = '', datasetName = '' } = {}
   syncState.last_error = null;
   syncState.abortController = ctrl;
 
-  // Run download & streaming parse asynchronously so HTTP response returns immediately
+  // Run true incremental streaming parse asynchronously so HTTP response returns immediately
+  // and Rosario chains become searchable LIVE as each inner chain ZIP finishes arriving!
   setImmediate(async () => {
-    const tmpZip = path.join(os.tmpdir(), `sepa_official_${Date.now()}.zip`);
+    let partialBranches = 0;
+    let partialProducts = 0;
+    const partialChainMap = new Map();
+
     try {
-      const response = await httpClient.get(targetUrl, {
+      const response = await sepaHttpClient.get(targetUrl, {
         responseType: 'stream',
         signal: ctrl.signal,
         timeout: 0,
-        headers: { 'User-Agent': 'PreciosRosario/1.0 (+SEPA OpenData Client)' },
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'application/zip, application/octet-stream, */*',
+        },
       });
 
       const contentLen = Number(response.headers['content-length'] || 0);
-      if (contentLen > 0) {
-        syncState.total_mb = Number((contentLen / 1048576).toFixed(1));
+      const contentRange = String(response.headers['content-range'] || '');
+      const rangeTotal = contentRange.includes('/') ? Number(contentRange.split('/')[1]) : 0;
+      const totalBytes = contentLen || rangeTotal;
+      if (totalBytes > 0) {
+        syncState.total_mb = Number((totalBytes / 1048576).toFixed(1));
       }
 
-      let downloadedBytes = 0;
-      const writer = fs.createWriteStream(tmpZip);
-
-      await new Promise((resolve, reject) => {
-        response.data.on('data', (chunk) => {
-          downloadedBytes += chunk.length;
-          syncState.downloaded_mb = Number((downloadedBytes / 1048576).toFixed(1));
-        });
-        response.data.on('error', reject);
-        writer.on('error', reject);
-        writer.on('finish', resolve);
-        response.data.pipe(writer);
-      });
-
-      syncState.phase = 'parsing_rosario';
-      const result = processSingleZipFile(tmpZip, {
-        onChainProgress: ({ scannedDelta, rosarioFoundDelta, productsDelta }) => {
+      const result = await streamProcessSepaMasterZip(response.data, {
+        signal: ctrl.signal,
+        onBytes: (bytes) => {
+          syncState.downloaded_mb = Number((bytes / 1048576).toFixed(1));
+        },
+        onChainProgress: ({
+          entryName,
+          scannedDelta,
+          rosarioFoundDelta,
+          productsDelta,
+          chainsImported = [],
+          rosarioBranches = 0,
+        }) => {
           syncState.chains_scanned += scannedDelta;
           syncState.rosario_chains_found += rosarioFoundDelta;
           syncState.products_imported += productsDelta;
+          partialBranches += rosarioBranches;
+          partialProducts += productsDelta;
+          for (const c of chainsImported) {
+            syncState.current_chain = c.store_name;
+            partialChainMap.set(
+              c.store_name,
+              (partialChainMap.get(c.store_name) || 0) + c.products_imported
+            );
+          }
+          if (productsDelta > 0) {
+            console.log(
+              `[SEPA-STREAM] +${productsDelta} precios Rosario importados (${chainsImported
+                .map((c) => c.store_name)
+                .join(', ')}) [${syncState.downloaded_mb}/${syncState.total_mb} MB]`
+            );
+          } else if (entryName) {
+            syncState.current_chain = path.basename(entryName);
+          }
         },
       });
 
@@ -832,16 +1096,30 @@ async function startOfficialSepaSync({ resourceUrl = '', datasetName = '' } = {}
         `[SEPA-SYNC] Importación oficial Rosario finalizada: ${result.productsImported} precios en ${result.chainsImported.length} cadenas (${result.rosarioBranches} sucursales).`
       );
     } catch (err) {
+      // Preserve any Rosario chains already streamed & imported into SQLite before cancel/error
+      if (partialProducts > 0) {
+        const partialChains = Array.from(partialChainMap.entries()).map(
+          ([store_name, products_imported]) => ({ store_name, products_imported })
+        );
+        recordSepaImportRun({
+          sourceName: `SEPA Oficial parcial (${syncState.dataset_name})`,
+          datasetDate: targetDate,
+          rosarioBranches: partialBranches,
+          chainsImported: partialChains,
+          productsImported: partialProducts,
+        });
+      }
       syncState.phase = ctrl.signal.aborted ? 'cancelled' : 'error';
-      syncState.last_error = err.message || 'Error descargando o procesando SEPA.';
+      syncState.last_error = ctrl.signal.aborted
+        ? partialProducts > 0
+          ? `Sincronización detenida tras importar ${partialProducts} precios oficiales de Rosario.`
+          : 'Sincronización SEPA cancelada por el usuario.'
+        : err.message || 'Error descargando o procesando SEPA.';
       syncState.finished_at = new Date().toISOString();
-      console.warn('[SEPA-SYNC] Finalizó con error:', syncState.last_error);
+      console.warn('[SEPA-SYNC] Finalizó con estado:', syncState.phase, syncState.last_error);
     } finally {
       syncState.running = false;
       syncState.abortController = null;
-      try {
-        if (fs.existsSync(tmpZip)) fs.unlinkSync(tmpZip);
-      } catch (_e) {}
     }
   });
 
@@ -862,6 +1140,7 @@ function getPublicSyncState() {
     phase: syncState.phase,
     dataset_name: syncState.dataset_name,
     dataset_url: syncState.dataset_url,
+    current_chain: syncState.current_chain,
     downloaded_mb: syncState.downloaded_mb,
     total_mb: syncState.total_mb,
     chains_scanned: syncState.chains_scanned,
@@ -921,6 +1200,7 @@ async function getSepaStatus({ refreshDatasets = false } = {}) {
 
 module.exports = {
   SEPA_PORTAL_URL,
+  CHAIN_NAME_MAP,
   fetchSepaAvailableDatasets,
   startOfficialSepaSync,
   cancelSepaSync,
@@ -930,5 +1210,6 @@ module.exports = {
   getSepaStoreStats,
   parseAndImportSepaChain,
   processSingleZipFile,
+  streamProcessSepaMasterZip,
   isRosarioBranch,
 };

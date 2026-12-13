@@ -4,14 +4,13 @@ const { getFallbackItemsForStore } = require('../data/fallbackCatalog');
 const { withHostRateLimit } = require('../services/rateLimiter');
 const { canAttempt, recordSuccess, recordFailure } = require('../services/circuitBreaker');
 
-const VTEX_TIMEOUT_MS = 7500;
+const VTEX_TIMEOUT_MS = 9500;
 
 const BROWSER_HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   Accept: 'application/json, text/plain, */*',
   'Accept-Language': 'es-AR,es;q=0.9,en;q=0.8',
-  'Cache-Control': 'no-cache',
 };
 
 function extractVtexPromo(commertialOffer, price) {

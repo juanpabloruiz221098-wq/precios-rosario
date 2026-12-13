@@ -844,3 +844,123 @@ test('cafferataAdapter: parses unit prices, volume discount tiers, and filters q
   assert.equal(filtered.length, 1);
   assert.equal(filtered[0].raw_name, 'Saboreoh! Chocolate x160g');
 });
+
+// ==================== 13. SEPA OFFICIAL PRE-REGISTERED CHAINS ====================
+test('sepaOfficial: pre-registers La Anónima Rosario & Coto Rosario with legal SEPA metadata and fixed chain URLs', () => {
+  const { getStoreByName } = require('../db/database');
+  const { CHAIN_NAME_MAP } = require('../services/sepaService');
+  const { getSourcesLegalReport } = require('../services/sourcesLegalService');
+
+  const anonima = getStoreByName('La Anónima Rosario');
+  const coto = getStoreByName('Coto Rosario');
+  assert.ok(anonima, 'La Anónima Rosario must be pre-registered');
+  assert.ok(coto, 'Coto Rosario must be pre-registered');
+  assert.equal(anonima.adapter_type, 'sepa_official');
+  assert.equal(coto.adapter_type, 'sepa_official');
+
+  const libertadRule = CHAIN_NAME_MAP.find((r) => r.name === 'Hiper Libertad Rosario');
+  const discoRule = CHAIN_NAME_MAP.find((r) => r.name === 'Disco Rosario');
+  const cotoRule = CHAIN_NAME_MAP.find((r) => r.name === 'Coto Rosario');
+  assert.equal(libertadRule.url, 'https://www.hiperlibertad.com.ar');
+  assert.equal(discoRule.url, 'https://www.disco.com.ar');
+  assert.equal(cotoRule.url, 'https://www.cotodigital.com.ar');
+
+  const report = getSourcesLegalReport();
+  const anonimaSrc = report.sources.find((s) => s.name === 'La Anónima Rosario');
+  const cotoSrc = report.sources.find((s) => s.name === 'Coto Rosario');
+  assert.equal(anonimaSrc.access_status, 'sepa_official');
+  assert.equal(cotoSrc.access_status, 'sepa_official');
+  assert.equal(anonimaSrc.risk_level, 'bajo');
+  assert.equal(cotoSrc.risk_level, 'bajo');
+});
+
+// ==================== 14. STREAMING MASTER SEPA ZIP PARSER ====================
+test('sepaService: streamProcessSepaMasterZip parses nested inner zips incrementally across arbitrary chunk splits', async () => {
+  const { Readable } = require('node:stream');
+  const { streamProcessSepaMasterZip } = require('../services/sepaService');
+
+  // Helper to construct a valid stored (method=0) ZIP buffer from { name, data } entries
+  function makeStoredZip(files) {
+    const locals = [];
+    const centrals = [];
+    let offset = 0;
+    for (const f of files) {
+      const nameBuf = Buffer.from(f.name, 'utf8');
+      const dataBuf = Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data, 'utf8');
+      const lh = Buffer.alloc(30);
+      lh.writeUInt32LE(0x04034b50, 0);
+      lh.writeUInt16LE(20, 4);
+      lh.writeUInt16LE(0, 6);
+      lh.writeUInt16LE(0, 8);
+      lh.writeUInt32LE(dataBuf.length, 18);
+      lh.writeUInt32LE(dataBuf.length, 22);
+      lh.writeUInt16LE(nameBuf.length, 26);
+      lh.writeUInt16LE(0, 28);
+      locals.push(lh, nameBuf, dataBuf);
+
+      const ch = Buffer.alloc(46);
+      ch.writeUInt32LE(0x02014b50, 0);
+      ch.writeUInt16LE(20, 4);
+      ch.writeUInt16LE(20, 6);
+      ch.writeUInt16LE(0, 8);
+      ch.writeUInt16LE(0, 10);
+      ch.writeUInt32LE(dataBuf.length, 20);
+      ch.writeUInt32LE(dataBuf.length, 24);
+      ch.writeUInt16LE(nameBuf.length, 28);
+      ch.writeUInt32LE(offset, 42);
+      centrals.push(ch, nameBuf);
+      offset += 30 + nameBuf.length + dataBuf.length;
+    }
+    const cdBuf = Buffer.concat(centrals);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(files.length, 8);
+    eocd.writeUInt16LE(files.length, 10);
+    eocd.writeUInt32LE(cdBuf.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    return Buffer.concat([...locals, cdBuf, eocd]);
+  }
+
+  const innerBsAs = makeStoredZip([
+    { name: 'comercio.csv', data: 'id_comercio|id_bandera|comercio_bandera_nombre|comercio_razon_social|comercio_bandera_url\n99|1|Cadena Sur|Cadena Sur SA|https://example.com\n' },
+    { name: 'sucursales.csv', data: 'id_comercio|id_bandera|id_sucursal|sucursales_provincia|sucursales_localidad|sucursales_barrio\n99|1|1|AR-B|La Plata|Centro\n' },
+    { name: 'productos.csv', data: 'id_comercio|id_bandera|id_sucursal|id_producto|productos_ean|productos_descripcion|productos_precio_lista\n99|1|1|7799999000001|1|Producto Solo BsAs 1kg|999\n' },
+  ]);
+
+  const { db } = require('../db/database');
+  const innerRosario = makeStoredZip([
+    { name: 'comercio.csv', data: 'id_comercio|id_bandera|comercio_bandera_nombre|comercio_razon_social|comercio_bandera_url\n88|1|TestStreamSepa|Test Stream SA|https://example.com\n' },
+    { name: 'sucursales.csv', data: 'id_comercio|id_bandera|id_sucursal|sucursales_provincia|sucursales_localidad|sucursales_barrio\n88|1|101|AR-S|Rosario|Centro\n' },
+    { name: 'productos.csv', data: 'id_comercio|id_bandera|id_sucursal|id_producto|productos_ean|productos_descripcion|productos_marca|productos_precio_lista\n88|1|101|7793704000928|1|Yerba Mate Playadito Suave 1kg|Playadito|4590\n' },
+  ]);
+
+  const masterZip = makeStoredZip([
+    { name: '2026-12-13/', data: Buffer.alloc(0) },
+    { name: '2026-12-13/chain_bsas.zip', data: innerBsAs },
+    { name: '2026-12-13/chain_rosario.zip', data: innerRosario },
+  ]);
+
+  // Slice into tiny 23-byte chunks to stress header/meta/body splits
+  const chunks = [];
+  for (let i = 0; i < masterZip.length; i += 23) {
+    chunks.push(masterZip.subarray(i, i + 23));
+  }
+
+  let scanned = 0;
+  let rosarioChains = 0;
+  try {
+    const res = await streamProcessSepaMasterZip(Readable.from(chunks), {
+      onChainProgress: ({ scannedDelta, rosarioFoundDelta }) => {
+        scanned += scannedDelta;
+        rosarioChains += rosarioFoundDelta;
+      },
+    });
+
+    assert.equal(scanned, 2, 'Must scan both inner chain zips');
+    assert.equal(rosarioChains, 1, 'Must skip BsAs and import only Rosario chain');
+    assert.equal(res.productsImported, 1);
+    assert.equal(res.chainsImported[0].store_name, 'TestStreamSepa Rosario');
+  } finally {
+    db.prepare("DELETE FROM stores WHERE name = 'TestStreamSepa Rosario'").run();
+  }
+});

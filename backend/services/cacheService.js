@@ -19,7 +19,13 @@ const HAS_OUTBOUND_PROXY = Boolean(
     process.env.https_proxy ||
     process.env.http_proxy
 );
-const LIVE_SEARCH_CONCURRENCY = process.env.RENDER && !HAS_OUTBOUND_PROXY ? 8 : 5;
+const LIVE_SEARCH_CONCURRENCY = process.env.RENDER && !HAS_OUTBOUND_PROXY ? 10 : 4;
+
+const SKIP_LIVE_SCRAPE_STORES = new Set([
+  'supermercados dar',
+  'supermercados arcoiris',
+  'hiper libertad rosario',
+]);
 
 const STORE_PRIORITY_ORDER = [
   'la gallega',
@@ -50,6 +56,8 @@ const STORE_PRIORITY_ORDER = [
   'farmaplus',
   'supermercados dar',
   'supermercados arcoiris',
+  'la anónima rosario',
+  'coto rosario',
   'hiper libertad rosario',
 ];
 
@@ -64,20 +72,23 @@ function buildLiveSearchTasks(stores, cleanQuery, { distributorsFirst = false } 
   );
   const webTasks = [];
   for (const store of ordered) {
+    if (SKIP_LIVE_SCRAPE_STORES.has(String(store.name || '').toLowerCase())) {
+      continue;
+    }
     if (store.adapter_type === 'vtex') {
       webTasks.push({
         label: store.name,
-        run: () => searchVtexStore(store, cleanQuery, { limit: 20, allowFallback: true }),
+        run: () => searchVtexStore(store, cleanQuery, { limit: 20, allowFallback: false }),
       });
     } else if (store.adapter_type === 'rosario_html') {
       webTasks.push({
         label: store.name,
-        run: () => searchRosarioHtmlStore(store, cleanQuery, { limit: 24, allowFallback: true }),
+        run: () => searchRosarioHtmlStore(store, cleanQuery, { limit: 24, allowFallback: false }),
       });
     } else if (store.adapter_type === 'tyna_api') {
       webTasks.push({
         label: store.name,
-        run: () => searchTynaStore(store, cleanQuery, { limit: 20, allowFallback: true }),
+        run: () => searchTynaStore(store, cleanQuery, { limit: 20, allowFallback: false }),
       });
     } else if (store.adapter_type === 'woocommerce_api') {
       webTasks.push({
@@ -125,8 +136,8 @@ async function runWithConcurrency(tasks, concurrency, onComplete) {
   await Promise.all(Array.from({ length: limit }, () => worker()));
 }
 
-const CACHE_TTL_MS = 4 * 60 * 60 * 1000; // 4 horas fresco
-const STALE_MAX_AGE_MS = 48 * 60 * 60 * 1000; // Hasta 48h usable como stale-while-revalidate
+const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutos fresco para mantener precios en vivo de las webs
+const STALE_MAX_AGE_MS = 2 * 60 * 60 * 1000; // Hasta 2h usable como stale-while-revalidate mientras refresca en vivo
 
 // Deduplicates in-flight background revalidations per queryKey
 const inFlightRevalidations = new Map();
@@ -213,7 +224,7 @@ function persistNormalizedOffers(items) {
   const persistTx = db.transaction((list) => {
     for (const item of list) {
       if (!item || !item.store_id || !item.price || item.price <= 0) continue;
-      if (item.adapter_type === 'distributor_file') continue;
+      if (item.adapter_type === 'distributor_file' || item.adapter_type === 'sepa_official') continue;
 
       try {
         upsertProductAndPrice({

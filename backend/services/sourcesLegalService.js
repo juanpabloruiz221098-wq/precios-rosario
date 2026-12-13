@@ -49,6 +49,14 @@ const SOURCE_META_BY_ADAPTER = {
     notes:
       'Consulta puntual con caché en memoria de 15 minutos, precios por unidad y descuentos por volumen de Golosinas Cafferata Rosario.',
   },
+  sepa_official: {
+    method_label: 'Dataset Oficial SEPA / Precios Claros (Res. 12/2016)',
+    endpoint_hint: 'https://datos.produccion.gob.ar/dataset/sepa-precios (filtrado AR-S / Rosario)',
+    auth_policy: 'Datos públicos estatales oficiales (sin login ni evasión de bloqueos anti-bot).',
+    risk_level: 'bajo',
+    notes:
+      'Comercio pre-registrado en Rosario que recibe precios diarios oficiales mediante el sincronizador SEPA / Precios Claros (AR-S) o carga manual de góndola en el escáner EAN.',
+  },
   distributor_file: {
     method_label: 'Planilla CSV/Excel cargada voluntariamente por el usuario',
     endpoint_hint: 'Carga local (POST /api/distributors/upload o navegador)',
@@ -100,7 +108,13 @@ function getSourcesLegalReport() {
 
     let access_status = 'live_public';
     let access_status_label = 'En vivo (acceso público)';
-    if (hasSepaOfficial && (isLoginProtected || isFallbackOnly || s.adapter_type === 'distributor_file')) {
+    const isSepaOfficialAdapter = s.adapter_type === 'sepa_official';
+    if (isSepaOfficialAdapter) {
+      access_status = 'sepa_official';
+      access_status_label = hasSepaOfficial
+        ? 'SEPA Oficial (Datos Abiertos)'
+        : 'SEPA Oficial (listo para sincronizar)';
+    } else if (hasSepaOfficial && (isLoginProtected || isFallbackOnly || s.adapter_type === 'distributor_file')) {
       access_status = 'sepa_official';
       access_status_label = 'SEPA Oficial (Datos Abiertos)';
     } else if (s.adapter_type === 'distributor_file') {
@@ -114,6 +128,8 @@ function getSourcesLegalReport() {
       access_status_label = 'Solo referencia / sin API pública activa';
     }
 
+    const useSepaMeta = hasSepaOfficial || isSepaOfficialAdapter;
+
     return {
       id: s.id,
       name: s.name,
@@ -123,18 +139,18 @@ function getSourcesLegalReport() {
       adapter_type: s.adapter_type,
       access_status,
       access_status_label,
-      method_label: hasSepaOfficial ? 'Dataset Oficial SEPA / Precios Claros (Res. 12/2016)' : meta.method_label,
-      endpoint_hint: hasSepaOfficial
+      method_label: useSepaMeta ? 'Dataset Oficial SEPA / Precios Claros (Res. 12/2016)' : meta.method_label,
+      endpoint_hint: useSepaMeta
         ? 'https://datos.produccion.gob.ar/dataset/sepa-precios (filtrado AR-S / Rosario)'
         : isLoginProtected
         ? `${s.base_url} (redirige a Login.asp — bloqueado voluntariamente)`
         : s.adapter_type === 'distributor_file'
         ? meta.endpoint_hint
         : `${s.base_url.replace(/\/$/, '')}${meta.endpoint_hint.startsWith('/') ? meta.endpoint_hint : ''}`,
-      auth_policy: hasSepaOfficial
-        ? 'Datos públicos estatales oficiales (sin login ni scraping privado).'
+      auth_policy: useSepaMeta
+        ? 'Datos públicos estatales oficiales (sin login ni evasión de bloqueos anti-bot).'
         : meta.auth_policy,
-      risk_level: hasSepaOfficial || isLoginProtected || s.adapter_type === 'distributor_file' ? 'bajo' : meta.risk_level,
+      risk_level: useSepaMeta || isLoginProtected || s.adapter_type === 'distributor_file' ? 'bajo' : meta.risk_level,
       items_count: Number(st.items_count || 0),
       live_items_count: Number(st.live_items_count || 0),
       sepa_items_count: Number(st.sepa_items_count || 0),

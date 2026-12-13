@@ -84,8 +84,9 @@ function buildEmbeddedSnapshot() {
       JOIN products p ON p.id = pr.product_id
       JOIN stores s ON s.id = pr.store_id
       WHERE pr.price > 0
+        AND pr.is_fallback = 0
         AND p.id NOT IN (SELECT product_id FROM butchery_items)
-      ORDER BY pr.is_fallback ASC, pr.updated_at DESC
+      ORDER BY pr.updated_at DESC
       LIMIT 650`
     )
     .all();
@@ -182,7 +183,7 @@ function escapeJsonForScript(obj) {
 
 function renderStandaloneHtml(snapshot) {
   const embeddedJson = escapeJsonForScript(snapshot);
-  const storeCount = Array.isArray(snapshot.stores) ? snapshot.stores.length : 35;
+  const storeCount = Array.isArray(snapshot.stores) ? snapshot.stores.length : 37;
   return `<!DOCTYPE html>
 <html lang="es-AR">
 <head>
@@ -295,7 +296,7 @@ function renderStandaloneHtml(snapshot) {
       flex-direction: column; align-items: center; justify-content: space-between;
       padding: 14px 8px; z-index: 30;
     }
-    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-bottom: calc(78px + var(--safe-bottom)); }
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-bottom: calc(132px + var(--safe-bottom)); }
     .top-header {
       position: sticky; top: 0; z-index: 30;
       background: var(--surface); border-bottom: 1px solid var(--border);
@@ -757,9 +758,56 @@ function renderStandaloneHtml(snapshot) {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       background: linear-gradient(135deg, #059669, #0284c7); color: #fff;
       font-weight: 800; font-size: 12px; padding: 8px 12px; border-radius: 12px;
-      min-height: 38px; box-shadow: 0 2px 8px rgba(5,150,105,.25); transition: transform .12s, opacity .15s;
+      min-height: 38px; white-space: nowrap; box-shadow: 0 2px 8px rgba(5,150,105,.25); transition: transform .12s, opacity .15s;
     }
     .btn-scan:active { transform: scale(.96); }
+    .search-scan-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      min-width: 40px; height: 40px; padding: 0 10px; border-radius: 11px; flex-shrink: 0;
+      background: var(--emerald-soft); border: 1.5px solid var(--emerald-border); color: var(--emerald-dark);
+      font-size: 11.5px; font-weight: 800; transition: transform .12s, background .15s;
+    }
+    .search-scan-btn:active { transform: scale(.95); }
+    .search-submit-btn { min-height: 40px; padding: 8px 16px; flex-shrink: 0; white-space: nowrap; }
+    .mob-scan-fab {
+      display: none;
+    }
+    @media (max-width: 767px) {
+      .top-header-inner { padding: 8px 10px; gap: 6px; }
+      .brand { gap: 7px; flex: 1; min-width: 0; }
+      .brand-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 13px; }
+      .brand-title { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .brand-sub { font-size: 10px; }
+      .header-actions { gap: 5px; flex-shrink: 0; }
+      #header-scan-btn { min-height: 36px; height: 36px; padding: 0 10px; border-radius: 10px; font-size: 11.5px; gap: 5px; }
+      #theme-toggle-btn { width: 36px; height: 36px; border-radius: 10px; }
+      #api-status-pill { min-height: 36px; height: 36px; width: 34px; padding: 0; justify-content: center; border-radius: 10px; }
+      #api-status-pill .status-lbl { display: none; }
+      #header-cart-btn { min-height: 36px; height: 36px; padding: 0 9px; border-radius: 10px; gap: 5px; }
+      #header-cart-btn .cart-lbl { display: none; }
+      .mob-scan-fab {
+        position: fixed; right: 14px; bottom: calc(72px + var(--safe-bottom)); z-index: 38;
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        height: 46px; padding: 0 16px; border-radius: 999px;
+        background: linear-gradient(135deg, #059669, #0284c7); color: #fff;
+        font-size: 13px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap;
+        border: 1.5px solid rgba(255,255,255,.24);
+        box-shadow: 0 8px 22px rgba(5,150,105,.38), 0 2px 6px rgba(15,23,42,.18);
+        transition: transform .15s, opacity .15s;
+      }
+      .mob-scan-fab:active { transform: scale(.94); }
+      body.modal-open .mob-scan-fab { opacity: 0; pointer-events: none; transform: scale(.9); }
+    }
+    @media (max-width: 480px) {
+      .search-box { padding: 4px 5px 4px 10px; gap: 5px; }
+      .search-scan-btn { width: 40px; padding: 0; }
+      .search-scan-btn .search-scan-lbl { display: none; }
+      .search-submit-btn { padding: 8px 12px; font-size: 12.5px; }
+    }
+    @media (max-width: 410px) {
+      #header-scan-btn { width: 36px; padding: 0; }
+      #header-scan-btn .scan-lbl { display: none; }
+    }
     .store-bar {
       background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
       padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
@@ -853,15 +901,16 @@ function renderStandaloneHtml(snapshot) {
           <div class="header-actions">
             <button type="button" class="btn-scan" data-act="open-scanner" id="header-scan-btn" aria-label="Escanear código de barras con cámara" title="Escanear código de barras en la góndola">
               <span id="header-scan-icon"></span>
-              <span>Escanear</span>
+              <span class="scan-lbl">Escanear</span>
             </button>
             <button type="button" class="icon-btn" data-act="toggle-theme" aria-label="Cambiar tema claro u oscuro" title="Cambiar tema claro/oscuro" id="theme-toggle-btn"></button>
             <button type="button" class="pill-status" id="api-status-pill" data-act="open-api" title="Estado de actualización en vivo y conexión">
               <span class="dot" id="api-status-dot"></span>
-              <span id="api-status-text">Conectando...</span>
+              <span id="api-status-text" class="status-lbl">Conectando...</span>
             </button>
             <button type="button" class="btn-dark" data-act="open-cart" id="header-cart-btn" aria-label="Abrir changuito comparador">
-              <span>Changuito</span>
+              <span id="header-cart-icon"></span>
+              <span class="cart-lbl">Changuito</span>
               <span class="badge-count" id="header-cart-count" style="display:none;">0</span>
             </button>
           </div>
@@ -888,6 +937,12 @@ function renderStandaloneHtml(snapshot) {
 
   <!-- MOBILE FIXED BOTTOM NAV (< 768px) -->
   <nav class="mobile-bottom-nav" id="mobile-nav" aria-label="Navegación móvil"></nav>
+
+  <!-- MOBILE FLOATING ONE-HANDED EAN SCANNER BUTTON (< 768px) -->
+  <button type="button" class="mob-scan-fab" id="mobile-scan-fab" data-act="open-scanner" aria-label="Escanear código de barras con cámara" title="Escanear código de barras en la góndola">
+    <span id="mob-fab-scan-icon"></span>
+    <span>Escanear</span>
+  </button>
 
   <!-- CART BOTTOM SHEET / SIDE DRAWER -->
   <div class="modal-backdrop drawer-mode" id="cart-modal" role="dialog" aria-modal="true" aria-labelledby="cart-modal-title" data-act="backdrop-close" data-val="cart">
@@ -923,7 +978,7 @@ function renderStandaloneHtml(snapshot) {
         <div class="store-bar">
           <div class="store-bar-row">
             <label for="scanner-store-select" style="font-size:12px;font-weight:800;white-space:nowrap;">📍 Estás comprando en:</label>
-            <select id="scanner-store-select" class="input-std" style="flex:1;min-width:170px;font-weight:800;padding:7px 10px;" data-act="set-current-store"></select>
+            <select id="scanner-store-select" class="input-std" style="flex:1;min-width:0;width:100%;font-weight:800;padding:7px 10px;" data-act="set-current-store"></select>
           </div>
           <div id="scanner-store-quick" class="chip-rail" style="margin-top:0;padding-bottom:2px;"></div>
         </div>
@@ -947,9 +1002,9 @@ function renderStandaloneHtml(snapshot) {
         <div id="scanner-result-host"></div>
 
         <!-- Manual EAN Fallback + Quick Rosario Test Barcodes -->
-        <form id="manual-ean-form" style="display:flex;gap:6px;">
-          <input type="text" id="manual-ean-input" inputmode="numeric" pattern="[0-9]*" class="input-std" style="font-family:monospace;font-weight:700;" placeholder="O escribí el código EAN (ej: 7793704000928)" />
-          <button type="submit" class="btn-emerald" style="min-height:40px;white-space:nowrap;">Buscar EAN</button>
+        <form id="manual-ean-form" style="display:flex;gap:6px;align-items:center;">
+          <input type="text" id="manual-ean-input" inputmode="numeric" pattern="[0-9]*" class="input-std" style="flex:1;min-width:0;font-family:monospace;font-weight:700;" placeholder="Código EAN (ej: 7793704000928)" />
+          <button type="submit" class="btn-emerald" style="min-height:40px;white-space:nowrap;flex-shrink:0;">Buscar</button>
         </form>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:11px;color:var(--muted);font-weight:700;">Probar código:</span>
@@ -1021,7 +1076,7 @@ function renderStandaloneHtml(snapshot) {
       stop: 'pr_html_min_stop_v2',
       api: 'pr_html_api_url_v2',
       autoLive: 'pr_html_auto_live_v2',
-      liveOnly: 'pr_html_live_only_v2',
+      liveOnly: 'pr_html_live_only_v3',
       localCsv: 'pr_html_local_csv_v2',
       theme: 'pr_html_theme_v2',
       currentStore: 'pr_html_current_store_v1',
@@ -1102,7 +1157,7 @@ function renderStandaloneHtml(snapshot) {
       searchResults: [],
       searchFilter: 'all',
       searchSort: 'compare',
-      liveOnly: localStorage.getItem(STORAGE.liveOnly) === '1',
+      liveOnly: localStorage.getItem(STORAGE.liveOnly) !== '0',
       sepa: { portal_url: 'https://datos.produccion.gob.ar/dataset/sepa-precios', sync: { running: false, phase: 'idle' }, available_datasets: [], sepa_stores: [] },
       sepaPollTimer: null,
       autocomplete: [],
@@ -1216,6 +1271,10 @@ function renderStandaloneHtml(snapshot) {
       if (btn) btn.innerHTML = STATE.theme === 'dark' ? ICONS.sun : ICONS.moon;
       const sbtn = document.getElementById('header-scan-icon');
       if (sbtn && !sbtn.innerHTML) sbtn.innerHTML = ICONS.barcode;
+      const cbtn = document.getElementById('header-cart-icon');
+      if (cbtn && !cbtn.innerHTML) cbtn.innerHTML = ICONS.cart;
+      const fabIcon = document.getElementById('mob-fab-scan-icon');
+      if (fabIcon && !fabIcon.innerHTML) fabIcon.innerHTML = ICONS.barcode;
       const rbtn = document.getElementById('rail-theme-btn');
       if (rbtn) rbtn.innerHTML = (STATE.theme === 'dark' ? ICONS.sun : ICONS.moon) + '<span>' + (STATE.theme === 'dark' ? 'Claro' : 'Oscuro') + '</span>';
     }
@@ -1675,7 +1734,7 @@ function renderStandaloneHtml(snapshot) {
 
     async function fetchSearchRest(clean, forceRefresh) {
       const url = apiUrl('/api/search?q=' + encodeURIComponent(clean) + (forceRefresh ? '&refresh=true' : ''));
-      const r = await fetchWithTimeout(url, null, 20000);
+      const r = await fetchWithTimeout(url, null, 30000);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const d = await r.json();
       STATE.searchResults = d.results || [];
@@ -2050,8 +2109,15 @@ function renderStandaloneHtml(snapshot) {
     }
 
     // ==================== MODALS & NAVIGATION ====================
-    function openCart() { renderCartModal(); document.getElementById('cart-modal').classList.add('open'); }
-    function closeCart() { document.getElementById('cart-modal').classList.remove('open'); }
+    function syncModalBodyClass() {
+      const anyOpen = ['cart-modal', 'scanner-modal', 'api-modal'].some((id) => {
+        const el = document.getElementById(id);
+        return el && el.classList.contains('open');
+      });
+      document.body.classList.toggle('modal-open', anyOpen);
+    }
+    function openCart() { renderCartModal(); document.getElementById('cart-modal').classList.add('open'); syncModalBodyClass(); }
+    function closeCart() { document.getElementById('cart-modal').classList.remove('open'); syncModalBodyClass(); }
     function openApiModal() {
       document.getElementById('api-url-input').value = STATE.apiBase;
       document.getElementById('auto-live-chk').checked = STATE.autoLive;
@@ -2068,8 +2134,9 @@ function renderStandaloneHtml(snapshot) {
         ? '✓ Online en vivo (' + (STATE.apiBase || location.origin) + (STATE.apiLatencyMs ? ' · ' + STATE.apiLatencyMs + 'ms' : '') + '). Heartbeat 30s + SSE activos.'
         : '⚠ Reintentando conexión automática en ' + Math.max(1, STATE.reconnectCountdown) + 's. Verificá que el backend esté corriendo o pegá tu URL pública.';
       document.getElementById('api-modal').classList.add('open');
+      syncModalBodyClass();
     }
-    function closeApiModal() { document.getElementById('api-modal').classList.remove('open'); }
+    function closeApiModal() { document.getElementById('api-modal').classList.remove('open'); syncModalBodyClass(); }
 
     function setTab(tab) {
       STATE.tab = tab;
@@ -2307,8 +2374,8 @@ function renderStandaloneHtml(snapshot) {
         '<p>La Gallega, La Reina, Carrefour, Jumbo, Vea, ChangoMâs, Día, Imán, Tyna y distribuidoras locales · Streaming SSE en tiempo real con atribución directa.</p>' +
         '<form class="search-box" id="search-form" role="search">' +
           '<input id="q-inp" type="search" value="' + esc(STATE.query) + '" placeholder="Buscar yerba, coca, asado, aceite, birra o EAN..." autocomplete="off" aria-label="Buscar productos en Rosario" />' +
-          '<button type="button" class="btn-outline" style="min-height:40px;padding:6px 10px;border-color:var(--emerald-border);color:var(--emerald-dark);" data-act="open-scanner" title="Escanear código de barras con cámara" aria-label="Escanear código de barras">' + ICONS.barcode + '</button>' +
-          '<button type="submit" class="btn-emerald" style="min-height:40px;padding:8px 16px;">' + (STATE.loadingSearch ? 'En vivo...' : 'Comparar') + '</button>' +
+          '<button type="button" class="search-scan-btn" data-act="open-scanner" title="Escanear código de barras con cámara" aria-label="Escanear código de barras">' + ICONS.barcode + '<span class="search-scan-lbl">EAN</span></button>' +
+          '<button type="submit" class="btn-emerald search-submit-btn">' + (STATE.loadingSearch ? 'En vivo...' : 'Comparar') + '</button>' +
           '<div id="ac-host">' + renderAutocompleteHtml() + '</div>' +
         '</form>' +
         '<div class="chip-rail center-sm">' +
@@ -2606,6 +2673,7 @@ function renderStandaloneHtml(snapshot) {
       const statusCounts = {
         all: sources.length,
         live_public: sources.filter((s) => s.access_status === 'live_public').length,
+        sepa_official: sources.filter((s) => s.access_status === 'sepa_official').length,
         auth_respected: sources.filter((s) => s.access_status === 'auth_respected').length,
         user_upload: sources.filter((s) => s.access_status === 'user_upload').length,
       };
@@ -2637,8 +2705,8 @@ function renderStandaloneHtml(snapshot) {
           '</p>' +
           (syncInfo.running
             ? '<div class="alert-box indigo" style="margin:0 0 10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">' +
-                '<span><strong>Sincronizando SEPA oficial:</strong> ' + (syncInfo.phase === 'downloading' ? 'Descargando ' + esc(syncInfo.dataset_name) + ' (' + syncInfo.downloaded_mb + ' MB' + (syncInfo.total_mb ? ' / ' + syncInfo.total_mb + ' MB' : '') + ')' : 'Procesando Rosario (' + syncInfo.chains_scanned + ' cadenas · ' + syncInfo.products_imported + ' precios)') + '</span>' +
-                '<button type="button" class="btn-outline" style="min-height:30px;padding:4px 10px;color:var(--rose);" data-act="sepa-cancel">Cancelar</button>' +
+                '<span><strong>Sincronizando SEPA oficial (' + esc(syncInfo.dataset_name) + '):</strong> ' + syncInfo.downloaded_mb + ' MB' + (syncInfo.total_mb ? ' / ' + syncInfo.total_mb + ' MB' : '') + ' · ' + syncInfo.chains_scanned + ' cadenas leídas · <strong>' + syncInfo.products_imported + ' precios Rosario ya cargados</strong></span>' +
+                '<button type="button" class="btn-outline" style="min-height:30px;padding:4px 10px;color:var(--rose);" data-act="sepa-cancel">Detener</button>' +
               '</div>'
             : '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">' +
                 '<button type="button" class="btn-indigo" data-act="sepa-sync">↻ Sincronizar SEPA Rosario en vivo' + (latestDs ? ' (' + esc(latestDs.name) + ')' : '') + '</button>' +
@@ -2672,9 +2740,9 @@ function renderStandaloneHtml(snapshot) {
 
         '<div class="panel">' +
           '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">' +
-            '<h3 style="margin:0;">3. Inventario Transparente de las 17 URLs de Rosario</h3>' +
+            '<h3 style="margin:0;">3. Inventario Transparente de los ' + sources.length + ' Comercios y URLs de Rosario</h3>' +
             '<div class="chip-rail" style="margin:0;padding:0;">' +
-              [['all','Todas'],['live_public','En vivo público'],['auth_respected','Login respetado'],['user_upload','Planilla usuario']].map(([id, lbl]) =>
+              [['all','Todas'],['live_public','En vivo público'],['sepa_official','SEPA Oficial'],['auth_respected','Login respetado'],['user_upload','Planilla usuario']].map(([id, lbl]) =>
                 '<button type="button" class="chip ' + (STATE.legalFilter === id ? 'active indigo' : '') + '" data-act="legal-filter" data-val="' + id + '">' + lbl + ' <span class="chip-cnt">' + (statusCounts[id] || 0) + '</span></button>'
               ).join('') +
             '</div>' +
@@ -2684,7 +2752,7 @@ function renderStandaloneHtml(snapshot) {
             '<tbody>' +
               filtered.map((s) => {
                 const href = safeHttpUrl(s.base_url);
-                const cls = s.access_status === 'live_public' ? 'emerald' : s.access_status === 'auth_respected' ? 'amber' : s.access_status === 'user_upload' ? 'sky' : '';
+                const cls = s.access_status === 'live_public' ? 'emerald' : s.access_status === 'sepa_official' ? 'indigo' : s.access_status === 'auth_respected' ? 'amber' : s.access_status === 'user_upload' ? 'sky' : '';
                 return '<tr>' +
                   '<td><strong>' + esc(s.name) + '</strong><div style="font-size:10.5px;color:var(--muted);">' + esc(s.zone) + '</div></td>' +
                   '<td>' + (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer nofollow" style="color:var(--sky);font-weight:700;">' + esc(s.base_url) + ' ↗</a>' : esc(s.base_url)) +
@@ -2710,6 +2778,8 @@ function renderStandaloneHtml(snapshot) {
       'Vea Rosario',
       'ChangoMâs Rosario',
       'Supermercados Día Rosario',
+      'La Anónima Rosario',
+      'Coto Rosario',
       'Imán Mayorista',
       'Tyna Mayorista',
     ];
@@ -3313,6 +3383,7 @@ function renderStandaloneHtml(snapshot) {
       renderScannerStoreSelector();
       renderScannerResult();
       document.getElementById('scanner-modal').classList.add('open');
+      syncModalBodyClass();
       setTimeout(() => {
         if (STATE.scannerOpen) startScannerCamera();
       }, 120);
@@ -3322,6 +3393,7 @@ function renderStandaloneHtml(snapshot) {
       STATE.scannerOpen = false;
       stopScannerCamera();
       document.getElementById('scanner-modal').classList.remove('open');
+      syncModalBodyClass();
     }
 
     function renderCartModal() {

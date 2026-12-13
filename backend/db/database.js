@@ -208,6 +208,21 @@ const INITIAL_STORES = [
     base_url: 'https://www.hiperlibertad.com.ar',
     adapter_type: 'vtex',
   },
+  // Cadenas en Rosario vía SEPA Oficial / Precios Claros (Res. 12/2016 · sin evasión anti-bot)
+  {
+    name: 'La Anónima Rosario',
+    type: 'supermercado',
+    zone: 'Rosario / Gran Rosario (SEPA Oficial)',
+    base_url: 'https://www.laanonima.com.ar',
+    adapter_type: 'sepa_official',
+  },
+  {
+    name: 'Coto Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (SEPA Oficial)',
+    base_url: 'https://www.cotodigital.com.ar',
+    adapter_type: 'sepa_official',
+  },
   // Mayoristas y Distribuidoras de Rosario
   {
     name: 'Imán Mayorista',
@@ -1025,13 +1040,18 @@ function getProductPriceHistory({ ean = null, normalizedName = '' }) {
   };
 }
 
-function getDistributorPricesFromDb(query) {
+function getDistributorPricesFromDb(query, { limit = 240 } = {}) {
   const q = String(query || '').trim().toLowerCase();
-  const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
+  const isEan = /^\d{8,14}$/.test(q);
+  const tokens = q
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
 
-  const rows = db
-    .prepare(
-      `SELECT
+  const maxRows = Math.max(20, Math.min(500, Number(limit) || 240));
+  const baseSelect = `SELECT
         p.id AS product_id,
         p.ean,
         p.normalized_name,
@@ -1058,23 +1078,84 @@ function getDistributorPricesFromDb(query) {
         s.adapter_type
       FROM prices pr
       JOIN products p ON p.id = pr.product_id
-      JOIN stores s ON s.id = pr.store_id
-      WHERE s.adapter_type = 'distributor_file' OR pr.is_uploaded = 1
-      ORDER BY pr.updated_at DESC`
-    )
-    .all();
+      JOIN stores s ON s.id = pr.store_id`;
 
-  if (!tokens.length) return rows;
+  const sourceFilter = `(s.adapter_type IN ('distributor_file', 'sepa_official')
+         OR pr.is_uploaded = 1
+         OR pr.source_type = 'sepa')`;
+
+  const priorityOrder = `CASE
+        WHEN s.adapter_type IN ('sepa_official', 'distributor_file')
+          OR LOWER(s.name) IN ('supermercados dar', 'supermercados arcoiris', 'hiper libertad rosario')
+        THEN 0 ELSE 1
+      END ASC, pr.price ASC, pr.updated_at DESC`;
+
+  let rows = [];
+
+  if (isEan) {
+    rows = db
+      .prepare(
+        `${baseSelect}
+         WHERE p.ean = ? AND ${sourceFilter}
+         ORDER BY ${priorityOrder}
+         LIMIT ?`
+      )
+      .all(q, maxRows);
+  } else if (tokens.length > 0) {
+    // Fast indexed FTS5 lookup first (sub-5ms even with 100k+ SEPA rows in SQLite)
+    const ftsExpr = tokens.map((t) => `"${t}"*`).join(' AND ');
+    try {
+      rows = db
+        .prepare(
+          `WITH matched AS (
+             SELECT product_id
+             FROM products_fts
+             WHERE products_fts MATCH ?
+             LIMIT 600
+           )
+           ${baseSelect}
+           JOIN matched m ON m.product_id = p.id
+           WHERE ${sourceFilter}
+           ORDER BY ${priorityOrder}
+           LIMIT ?`
+        )
+        .all(ftsExpr, maxRows);
+    } catch (_ftsErr) {
+      rows = [];
+    }
+
+    // Fallback to bounded LIKE query if FTS5 returned no candidates
+    if (!rows.length) {
+      const likeTerm = `%${tokens[0]}%`;
+      rows = db
+        .prepare(
+          `${baseSelect}
+           WHERE ${sourceFilter}
+             AND (LOWER(p.normalized_name) LIKE ? OR LOWER(pr.raw_name) LIKE ? OR LOWER(p.brand) LIKE ?)
+           ORDER BY ${priorityOrder}
+           LIMIT ?`
+        )
+        .all(likeTerm, likeTerm, likeTerm, maxRows);
+    }
+  } else {
+    rows = db
+      .prepare(
+        `${baseSelect}
+         WHERE ${sourceFilter}
+         ORDER BY ${priorityOrder}
+         LIMIT ?`
+      )
+      .all(maxRows);
+  }
+
+  if (!tokens.length || isEan) return rows;
 
   return rows.filter((row) => {
     const haystack = `${row.raw_name} ${row.normalized_name} ${row.brand} ${row.ean || ''}`
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase();
-    return tokens.every((token) => {
-      const cleanToken = token.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      return haystack.includes(cleanToken);
-    });
+    return tokens.every((token) => haystack.includes(token));
   });
 }
 

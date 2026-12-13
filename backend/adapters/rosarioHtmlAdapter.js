@@ -5,7 +5,7 @@ const { getFallbackItemsForStore } = require('../data/fallbackCatalog');
 const { withHostRateLimit } = require('../services/rateLimiter');
 const { canAttempt, recordSuccess, recordFailure } = require('../services/circuitBreaker');
 
-const HTML_TIMEOUT_MS = 8500;
+const HTML_TIMEOUT_MS = 12000;
 
 const BROWSER_HEADERS = {
   'User-Agent':
@@ -323,7 +323,7 @@ async function searchRosarioHtmlStore(store, query, options = {}) {
         headers: {
           ...BROWSER_HEADERS,
           Referer: `${baseUrl}/`,
-          Origin: baseUrl,
+          ...(config.method === 'POST' ? { Origin: baseUrl } : {}),
         },
         validateStatus: (status) => status >= 200 && status < 500,
       };
@@ -460,7 +460,6 @@ async function fetchRosarioHtmlCategory(store, nlCode, { maxPages = 3, timeoutMs
               headers: {
                 ...BROWSER_HEADERS,
                 Referer: `${baseUrl}/`,
-                Origin: baseUrl,
               },
               validateStatus: (status) => status >= 200 && status < 500,
             })

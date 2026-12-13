@@ -5,7 +5,7 @@ const { parseArsPrice } = require('./rosarioHtmlAdapter');
 const { withHostRateLimit } = require('../services/rateLimiter');
 const { canAttempt, recordSuccess, recordFailure } = require('../services/circuitBreaker');
 
-const TIENDANUBE_TIMEOUT_MS = 10500;
+const TIENDANUBE_TIMEOUT_MS = 12500;
 
 const BROWSER_HEADERS = {
   'User-Agent':
