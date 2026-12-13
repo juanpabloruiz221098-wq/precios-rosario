@@ -7,6 +7,8 @@ const { searchVtexStore } = require('../adapters/vtexAdapter');
 const { searchRosarioHtmlStore } = require('../adapters/rosarioHtmlAdapter');
 const { searchTynaStore } = require('../adapters/tynaAdapter');
 const { searchWooCommerceStore } = require('../adapters/woocommerceAdapter');
+const { searchTiendanubeStore } = require('../adapters/tiendanubeAdapter');
+const { searchCafferataStore } = require('../adapters/cafferataAdapter');
 const { searchDistributors } = require('../adapters/distributorExcelAdapter');
 const { matchAndGroupProducts } = require('./matcher');
 const { recordCacheMetric } = require('./circuitBreaker');
@@ -30,7 +32,13 @@ const STORE_PRIORITY_ORDER = [
   'supermercados día rosario',
   'imán mayorista',
   'tyna mayorista',
+  'golosinas cafferata rosario',
+  'lácteos el puente',
   'almacén saludable rosario',
+  'dietética manantial rosario',
+  'dietética callao rosario',
+  'café magin rosario',
+  'pellegrini pet shop rosario',
   'vinoteca campos rosario',
   'amprowine rosario',
   'supermercados josimar',
@@ -38,6 +46,7 @@ const STORE_PRIORITY_ORDER = [
   'farmacity rosario',
   'simplicity',
   'perfumerías pigmento',
+  'perfumerías las margaritas',
   'farmaplus',
   'supermercados dar',
   'supermercados arcoiris',
@@ -74,6 +83,16 @@ function buildLiveSearchTasks(stores, cleanQuery, { distributorsFirst = false } 
       webTasks.push({
         label: store.name,
         run: () => searchWooCommerceStore(store, cleanQuery, { limit: 18 }),
+      });
+    } else if (store.adapter_type === 'tiendanube_html') {
+      webTasks.push({
+        label: store.name,
+        run: () => searchTiendanubeStore(store, cleanQuery, { limit: 18 }),
+      });
+    } else if (store.adapter_type === 'cafferata_html') {
+      webTasks.push({
+        label: store.name,
+        run: () => searchCafferataStore(store, cleanQuery, { limit: 18 }),
       });
     }
   }

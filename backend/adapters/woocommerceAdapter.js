@@ -10,7 +10,6 @@ const BROWSER_HEADERS = {
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   Accept: 'application/json, text/plain, */*',
   'Accept-Language': 'es-AR,es;q=0.9,en;q=0.8',
-  'Cache-Control': 'no-cache',
 };
 
 function decodeHtmlEntities(str) {
@@ -148,11 +147,7 @@ async function searchWooCommerceStore(store, query, options = {}) {
       requestWithRetry(() =>
         httpClient.get(endpoint, {
           timeout: WOOCOMMERCE_TIMEOUT_MS,
-          headers: {
-            ...BROWSER_HEADERS,
-            Referer: `${baseUrl}/`,
-            Origin: baseUrl,
-          },
+          headers: BROWSER_HEADERS,
           validateStatus: (status) => status >= 200 && status < 500,
         })
       )

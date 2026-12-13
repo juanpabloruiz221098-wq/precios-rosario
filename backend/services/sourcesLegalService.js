@@ -33,6 +33,22 @@ const SOURCE_META_BY_ADAPTER = {
     notes:
       'Lectura puntual de precios minoristas públicos en comercios exclusivos de Rosario con rate-limit por dominio, caché SWR y enlace directo al producto.',
   },
+  tiendanube_html: {
+    method_label: 'Catálogo público SSR Tiendanube (solo lectura)',
+    endpoint_hint: '/search/?q={consulta}',
+    auth_policy: 'Solo páginas públicas de catálogo minorista sin inicio de sesión ni evasión de controles.',
+    risk_level: 'medio',
+    notes:
+      'Lectura pasiva de precios exhibidos al público en tiendas online de Rosario sobre Tiendanube, con rate-limit por dominio, Circuit Breaker y enlace directo al producto.',
+  },
+  cafferata_html: {
+    method_label: 'Catálogo web público prerenderizado (solo lectura)',
+    endpoint_hint: '/ (catálogo público minorista/mayorista con caché 15m)',
+    auth_policy: 'Solo lectura pasiva del catálogo público sin inicio de sesión ni evasión de controles.',
+    risk_level: 'bajo',
+    notes:
+      'Consulta puntual con caché en memoria de 15 minutos, precios por unidad y descuentos por volumen de Golosinas Cafferata Rosario.',
+  },
   distributor_file: {
     method_label: 'Planilla CSV/Excel cargada voluntariamente por el usuario',
     endpoint_hint: 'Carga local (POST /api/distributors/upload o navegador)',

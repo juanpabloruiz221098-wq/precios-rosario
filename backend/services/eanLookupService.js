@@ -3,6 +3,8 @@ const { searchVtexStore } = require('../adapters/vtexAdapter');
 const { searchRosarioHtmlStore } = require('../adapters/rosarioHtmlAdapter');
 const { searchTynaStore } = require('../adapters/tynaAdapter');
 const { searchWooCommerceStore } = require('../adapters/woocommerceAdapter');
+const { searchTiendanubeStore } = require('../adapters/tiendanubeAdapter');
+const { searchCafferataStore } = require('../adapters/cafferataAdapter');
 const { searchDistributors } = require('../adapters/distributorExcelAdapter');
 const { matchAndGroupProducts } = require('./matcher');
 const { stripAccents, extractMeasure } = require('./normalizer');
@@ -407,7 +409,9 @@ async function lookupProductByEan(rawEan, { storeName = '', forceRefresh = false
         (s.adapter_type === 'rosario_html' &&
           !['supermercados dar', 'supermercados arcoiris'].includes(s.name.toLowerCase())) ||
         s.adapter_type === 'tyna_api' ||
-        s.adapter_type === 'woocommerce_api'
+        s.adapter_type === 'woocommerce_api' ||
+        s.adapter_type === 'tiendanube_html' ||
+        s.adapter_type === 'cafferata_html'
     )
   );
 
@@ -489,6 +493,12 @@ async function lookupProductByEan(rawEan, { storeName = '', forceRefresh = false
           }
           if (store.adapter_type === 'woocommerce_api') {
             return searchWooCommerceStore(store, resolvedKeyword, { limit: 10 });
+          }
+          if (store.adapter_type === 'tiendanube_html') {
+            return searchTiendanubeStore(store, resolvedKeyword, { limit: 10 });
+          }
+          if (store.adapter_type === 'cafferata_html') {
+            return searchCafferataStore(store, resolvedKeyword, { limit: 10 });
           }
           return searchVtexStore(store, resolvedKeyword, { limit: 10, allowFallback: false });
         },

@@ -741,3 +741,106 @@ test('eanLookupService: builds clean Rosario search keywords, guards variants, a
     'Different EAN must NEVER merge'
   );
 });
+
+// ==================== 11. TIENDANUBE SSR ADAPTER ====================
+test('tiendanubeAdapter: parses ARS prices skipping hidden $0 siblings, computes compare % OFF, resolves lazy images and stock', () => {
+  const { parseTiendanubeHtml } = require('../adapters/tiendanubeAdapter');
+
+  const store = {
+    id: 120,
+    name: 'Dietética Callao Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Av. Callao · Dietética y Almacén)',
+    base_url: 'https://dieteticacallao.com.ar',
+    adapter_type: 'tiendanube_html',
+  };
+
+  const sampleHtml = `
+    <div class="js-item-product" data-product-id="1">
+      <a class="item-link" href="/productos/yerba-kalena-500g/">
+        <img data-src="//dcdn.mitiendanube.com/stores/1/yerba.jpg" alt="Yerba" />
+      </a>
+      <div class="js-item-name">Yerba Mate Kalena 500g</div>
+      <div class="js-compare-price-display">$8.000,00</div>
+      <div class="js-price-display">$0\n $6.400,00</div>
+    </div>
+    <div class="js-item-product" data-product-id="2">
+      <a class="item-link" href="/productos/cafe-torrado-1kg/">
+        <img src="https://cafemagin.com.ar/img/cafe.png" />
+      </a>
+      <div class="js-item-name">Café Torrado Molido 1 kg</div>
+      <div class="js-price-display" data-product-price="3435000">$34.350,00</div>
+      <span class="js-stock-label-empty">Sin stock</span>
+    </div>
+    <div class="js-item-product" data-product-id="3">
+      <div class="js-item-name">Producto sin precio</div>
+      <div class="js-price-display">$0</div>
+    </div>
+  `;
+
+  const items = parseTiendanubeHtml(sampleHtml, store, 10);
+  assert.equal(items.length, 2, 'Must parse 2 valid priced items and skip $0-only item');
+
+  assert.equal(items[0].price, 6400);
+  assert.equal(items[0].unit_value, 500);
+  assert.equal(items[0].unit_type, 'g');
+  assert.equal(items[0].unit_price, 12800);
+  assert.equal(items[0].promo_text, '20% OFF');
+  assert.equal(items[0].image_url, 'https://dcdn.mitiendanube.com/stores/1/yerba.jpg');
+  assert.equal(items[0].product_url, 'https://dieteticacallao.com.ar/productos/yerba-kalena-500g/');
+  assert.equal(items[0].in_stock, true);
+  assert.equal(items[0].adapter_type, 'tiendanube_html');
+
+  assert.equal(items[1].price, 34350);
+  assert.equal(items[1].in_stock, false);
+});
+
+// ==================== 12. CAFFERATA PRERENDERED CATALOG ADAPTER ====================
+test('cafferataAdapter: parses unit prices, volume discount tiers, and filters queries accurately', () => {
+  const { parseCafferataHtml, filterCatalogItems } = require('../adapters/cafferataAdapter');
+
+  const store = {
+    id: 140,
+    name: 'Golosinas Cafferata Rosario',
+    type: 'mayorista',
+    zone: 'Rosario (Golosinas y Almacén Mayorista)',
+    base_url: 'https://cafferata-cart-flow.lovable.app',
+    adapter_type: 'cafferata_html',
+  };
+
+  const sampleHtml = `
+    <article class="group flex flex-col overflow-hidden rounded-2xl border">
+      <div class="relative"><span class="bg-gold">Oferta</span></div>
+      <div class="flex flex-1 flex-col gap-2 p-3">
+        <p class="text-[11px] uppercase">Galletitas</p>
+        <h3>Saboreoh! Chocolate x160g</h3>
+        <div class="mt-auto">
+          <p class="font-display text-2xl font-bold text-primary">$1.500<span>por unidad</span></p>
+          <p class="text-success">Desde 3u: $1.000 c/u</p>
+        </div>
+      </div>
+    </article>
+    <article class="group flex flex-col overflow-hidden rounded-2xl border">
+      <div class="flex flex-1 flex-col gap-2 p-3">
+        <p class="text-[11px] uppercase">Café, Té y Mate</p>
+        <h3>Té Virgin Island (x25)</h3>
+        <div class="mt-auto">
+          <p class="font-display text-2xl font-bold text-primary">$3.000<span>por unidad</span></p>
+          <p class="text-success">Desde 2u: $2.100 c/u</p>
+        </div>
+      </div>
+    </article>
+  `;
+
+  const parsed = parseCafferataHtml(sampleHtml, store);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].price, 1500);
+  assert.equal(parsed[0].unit_value, 160);
+  assert.equal(parsed[0].unit_type, 'g');
+  assert.ok(parsed[0].promo_text.includes('Desde 3u: $1.000 c/u'));
+  assert.equal(parsed[0].adapter_type, 'cafferata_html');
+
+  const filtered = filterCatalogItems(parsed, 'galletitas chocolate', 10);
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].raw_name, 'Saboreoh! Chocolate x160g');
+});

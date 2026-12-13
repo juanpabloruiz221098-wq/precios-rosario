@@ -182,7 +182,7 @@ function escapeJsonForScript(obj) {
 
 function renderStandaloneHtml(snapshot) {
   const embeddedJson = escapeJsonForScript(snapshot);
-  const storeCount = Array.isArray(snapshot.stores) ? snapshot.stores.length : 27;
+  const storeCount = Array.isArray(snapshot.stores) ? snapshot.stores.length : 35;
   return `<!DOCTYPE html>
 <html lang="es-AR">
 <head>
@@ -1223,12 +1223,12 @@ function renderStandaloneHtml(snapshot) {
     function getBucket(o) {
       const n = stripAcc(o.store_name || '');
       if (o.store_type === 'mayorista' || o.store_type === 'distribuidora' || o.adapter_type === 'distributor_file' || o.adapter_type === 'tyna_api') return 'mayoristas';
-      if (o.adapter_type === 'woocommerce_api' || o.adapter_type === 'rosario_html' || n.includes('gallega') || n.includes('reina') || n.includes('dar') || n.includes('arcoiris') || n.includes('almacen saludable') || n.includes('vinoteca campos') || n.includes('amprowine')) return 'rosarinos';
+      if (o.adapter_type === 'woocommerce_api' || o.adapter_type === 'tiendanube_html' || o.adapter_type === 'rosario_html' || n.includes('gallega') || n.includes('reina') || n.includes('dar') || n.includes('arcoiris') || n.includes('almacen saludable') || n.includes('dietetica manantial') || n.includes('dietetica callao') || n.includes('cafe magin') || n.includes('el puente') || n.includes('pellegrini pet') || n.includes('vinoteca campos') || n.includes('amprowine')) return 'rosarinos';
       return 'cadenas';
     }
     function getBadge(o) {
       const b = getBucket(o);
-      if (b === 'rosarinos') return { cls: 'sky', label: o.adapter_type === 'woocommerce_api' ? 'Comercio Rosarino' : 'Súper Rosarino' };
+      if (b === 'rosarinos') return { cls: 'sky', label: (o.adapter_type === 'woocommerce_api' || o.adapter_type === 'tiendanube_html') ? 'Comercio Rosarino' : 'Súper Rosarino' };
       if (b === 'mayoristas') return { cls: 'amber', label: o.store_type === 'mayorista' ? 'Mayorista' : 'Distribuidora' };
       return { cls: 'indigo', label: 'Cadena' };
     }

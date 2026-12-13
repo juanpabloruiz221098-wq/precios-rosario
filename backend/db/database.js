@@ -66,6 +66,49 @@ const INITIAL_STORES = [
     base_url: 'https://amprowine.com.ar',
     adapter_type: 'woocommerce_api',
   },
+  {
+    name: 'Dietética Manantial Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Dietética y Almacén Natural)',
+    base_url: 'https://dieteticamanantial.com.ar',
+    adapter_type: 'woocommerce_api',
+  },
+  {
+    name: 'Pellegrini Pet Shop Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Av. Pellegrini · Mascotas y Alimentos)',
+    base_url: 'https://pellegrinipetshop.com.ar',
+    adapter_type: 'woocommerce_api',
+  },
+  // Comercios Exclusivos de Rosario (Catálogo Público Tiendanube SSR en vivo)
+  {
+    name: 'Dietética Callao Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Av. Callao · Dietética y Almacén)',
+    base_url: 'https://dieteticacallao.com.ar',
+    adapter_type: 'tiendanube_html',
+  },
+  {
+    name: 'Café Magin Rosario',
+    type: 'supermercado',
+    zone: 'Rosario (Tostadora de Café e Infusiones)',
+    base_url: 'https://cafemagin.com.ar',
+    adapter_type: 'tiendanube_html',
+  },
+  {
+    name: 'Lácteos El Puente',
+    type: 'supermercado',
+    zone: 'Rosario / Online (Lácteos y Quesos)',
+    base_url: 'https://elpuente9.mitiendanube.com',
+    adapter_type: 'tiendanube_html',
+  },
+  {
+    name: 'Golosinas Cafferata Rosario',
+    type: 'mayorista',
+    zone: 'Rosario (Golosinas y Almacén Mayorista)',
+    base_url: 'https://cafferata-cart-flow.lovable.app',
+    adapter_type: 'cafferata_html',
+  },
   // Cadenas Nacionales en Rosario y Referencia Online (API Pública VTEX)
   {
     name: 'Carrefour Rosario',
@@ -152,6 +195,13 @@ const INITIAL_STORES = [
     adapter_type: 'vtex',
   },
   {
+    name: 'Perfumerías Las Margaritas',
+    type: 'supermercado',
+    zone: 'Cadena Nacional (Perfumería e Higiene)',
+    base_url: 'https://www.lasmargaritas.com.ar',
+    adapter_type: 'vtex',
+  },
+  {
     name: 'Hiper Libertad Rosario',
     type: 'supermercado',
     zone: 'Rosario',
@@ -190,8 +240,15 @@ const INITIAL_STORES = [
   {
     name: 'Beco Distribuciones',
     type: 'distribuidora',
-    zone: 'Rosario',
-    base_url: 'https://becodistribuciones.com.ar',
+    zone: 'Rosario (Av. Alberdi y Av. Portugal)',
+    base_url: 'https://becodistribuciones.com',
+    adapter_type: 'distributor_file',
+  },
+  {
+    name: '1920 Distribuidora',
+    type: 'distribuidora',
+    zone: 'Rosario (Bebidas · Lista online)',
+    base_url: 'https://1920distribuidora.com',
     adapter_type: 'distributor_file',
   },
   {
