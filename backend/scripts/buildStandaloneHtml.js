@@ -183,7 +183,7 @@ function escapeJsonForScript(obj) {
 
 function renderStandaloneHtml(snapshot) {
   const embeddedJson = escapeJsonForScript(snapshot);
-  const storeCount = Array.isArray(snapshot.stores) ? snapshot.stores.length : 37;
+  const storeCount = Array.isArray(snapshot.stores) ? snapshot.stores.length : 59;
   return `<!DOCTYPE html>
 <html lang="es-AR">
 <head>
@@ -1281,13 +1281,13 @@ function renderStandaloneHtml(snapshot) {
 
     function getBucket(o) {
       const n = stripAcc(o.store_name || '');
-      if (o.store_type === 'mayorista' || o.store_type === 'distribuidora' || o.adapter_type === 'distributor_file' || o.adapter_type === 'tyna_api') return 'mayoristas';
-      if (o.adapter_type === 'woocommerce_api' || o.adapter_type === 'tiendanube_html' || o.adapter_type === 'rosario_html' || n.includes('gallega') || n.includes('reina') || n.includes('dar') || n.includes('arcoiris') || n.includes('almacen saludable') || n.includes('dietetica manantial') || n.includes('dietetica callao') || n.includes('cafe magin') || n.includes('el puente') || n.includes('pellegrini pet') || n.includes('vinoteca campos') || n.includes('amprowine')) return 'rosarinos';
+      if (o.store_type === 'mayorista' || o.store_type === 'distribuidora' || o.adapter_type === 'tyna_api' || o.adapter_type === 'cafferata_html' || o.adapter_type === 'padano_html' || o.adapter_type === 'pedix_html') return 'mayoristas';
+      if (o.adapter_type === 'woocommerce_api' || o.adapter_type === 'tiendanube_html' || o.adapter_type === 'vintage_html' || o.adapter_type === 'rosario_html' || o.adapter_type === 'distributor_file' || n.includes('gallega') || n.includes('reina') || n.includes('dar') || n.includes('arcoiris') || n.includes('almacen saludable') || n.includes('dietetica manantial') || n.includes('dietetica callao') || n.includes('cafe magin') || n.includes('el puente') || n.includes('pellegrini pet') || n.includes('vinoteca campos') || n.includes('amprowine') || n.includes('grado 14') || n.includes('granado') || n.includes('vintage') || n.includes('red farma') || n.includes('decrous') || n.includes('canaima') || n.includes('unico supermercado') || n.includes('todo chen')) return 'rosarinos';
       return 'cadenas';
     }
     function getBadge(o) {
       const b = getBucket(o);
-      if (b === 'rosarinos') return { cls: 'sky', label: (o.adapter_type === 'woocommerce_api' || o.adapter_type === 'tiendanube_html') ? 'Comercio Rosarino' : 'Súper Rosarino' };
+      if (b === 'rosarinos') return { cls: 'sky', label: (o.adapter_type === 'woocommerce_api' || o.adapter_type === 'tiendanube_html' || o.adapter_type === 'vintage_html') ? 'Comercio Rosarino' : 'Súper Rosarino' };
       if (b === 'mayoristas') return { cls: 'amber', label: o.store_type === 'mayorista' ? 'Mayorista' : 'Distribuidora' };
       return { cls: 'indigo', label: 'Cadena' };
     }

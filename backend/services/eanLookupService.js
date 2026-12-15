@@ -5,6 +5,7 @@ const { searchTynaStore } = require('../adapters/tynaAdapter');
 const { searchWooCommerceStore } = require('../adapters/woocommerceAdapter');
 const { searchTiendanubeStore } = require('../adapters/tiendanubeAdapter');
 const { searchCafferataStore } = require('../adapters/cafferataAdapter');
+const { searchPublicCatalogStore } = require('../adapters/publicCatalogAdapter');
 const { searchDistributors } = require('../adapters/distributorExcelAdapter');
 const { matchAndGroupProducts } = require('./matcher');
 const { stripAccents, extractMeasure } = require('./normalizer');
@@ -411,7 +412,10 @@ async function lookupProductByEan(rawEan, { storeName = '', forceRefresh = false
         s.adapter_type === 'tyna_api' ||
         s.adapter_type === 'woocommerce_api' ||
         s.adapter_type === 'tiendanube_html' ||
-        s.adapter_type === 'cafferata_html'
+        s.adapter_type === 'cafferata_html' ||
+        s.adapter_type === 'padano_html' ||
+        s.adapter_type === 'pedix_html' ||
+        s.adapter_type === 'vintage_html'
     )
   );
 
@@ -499,6 +503,13 @@ async function lookupProductByEan(rawEan, { storeName = '', forceRefresh = false
           }
           if (store.adapter_type === 'cafferata_html') {
             return searchCafferataStore(store, resolvedKeyword, { limit: 10 });
+          }
+          if (
+            store.adapter_type === 'padano_html' ||
+            store.adapter_type === 'pedix_html' ||
+            store.adapter_type === 'vintage_html'
+          ) {
+            return searchPublicCatalogStore(store, resolvedKeyword, { limit: 10 });
           }
           return searchVtexStore(store, resolvedKeyword, { limit: 10, allowFallback: false });
         },

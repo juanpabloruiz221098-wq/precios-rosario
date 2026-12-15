@@ -964,3 +964,94 @@ test('sepaService: streamProcessSepaMasterZip parses nested inner zips increment
     db.prepare("DELETE FROM stores WHERE name = 'TestStreamSepa Rosario'").run();
   }
 });
+
+// ==================== 15. PADANO / PEDIX / VINTAGE PUBLIC CATALOG ADAPTERS & 59 STORES ====================
+test('publicCatalogAdapter: parses Padano, Pedix (skipping shipping) and Vintage JSON-LD/HTML + registers all 59 Rosario stores', () => {
+  const {
+    parsePadanoHtml,
+    parsePedixHtml,
+    parseVintageHtml,
+    filterCatalogItems,
+  } = require('../adapters/publicCatalogAdapter');
+  const { getAllStores, getStoreByName } = require('../db/database');
+  const { getSourcesLegalReport } = require('../services/sourcesLegalService');
+
+  const padanoStore = {
+    id: 201,
+    name: 'Comercial Padano',
+    type: 'mayorista',
+    zone: 'Rosario',
+    base_url: 'https://www.padano.com.ar',
+    adapter_type: 'padano_html',
+  };
+  const padHtml = `
+    <div class="break-inside-avoid mb-1.5">
+      <a href="/catalogo/cordero-con-piel-de-lobo-syrah-750ml-08866">Cordero con Piel de Lobo Syrah 750ML · $ 5.180</a>
+    </div>
+    <div class="break-inside-avoid mb-1.5">
+      <a href="/catalogo/huarpe-espumante-750ml-08869">Huarpe Espumante Extra Brut 750ML · $ 8.484,85</a>
+    </div>
+  `;
+  const padItems = parsePadanoHtml(padHtml, padanoStore);
+  assert.equal(padItems.length, 2);
+  assert.equal(padItems[0].price, 5180);
+  assert.equal(padItems[0].product_url, 'https://www.padano.com.ar/catalogo/cordero-con-piel-de-lobo-syrah-750ml-08866');
+  assert.equal(padItems[1].price, 8484.85);
+
+  const pedixStore = {
+    id: 202,
+    name: 'Mayorista Mendoza',
+    type: 'mayorista',
+    zone: 'Villa Gobernador Gálvez',
+    base_url: 'https://tiendas.pedix.app/comercio/mayoristamendoza/',
+    adapter_type: 'pedix_html',
+  };
+  const pedHtml = `
+    <div class="comercio__envio"><span class="comercio__envio-dato">Envío $7.000</span></div>
+    <div class="comercio__producto">
+      <a href="/comercio/mayoristamendoza/producto/aceite-natura-15">
+        <h3 class="comercio__producto-nombre">Aceite Girasol Natura 1.5L</h3>
+        <span class="comercio__producto-precio">$3.500</span>
+      </a>
+    </div>
+  `;
+  const pedItems = parsePedixHtml(pedHtml, pedixStore);
+  assert.equal(pedItems.length, 1);
+  assert.equal(pedItems[0].price, 3500);
+  assert.equal(pedItems[0].unit_value, 1.5);
+  assert.equal(pedItems[0].unit_type, 'l');
+
+  const vintageStore = {
+    id: 203,
+    name: 'Vintage Vinoteca',
+    type: 'supermercado',
+    zone: 'Rosario',
+    base_url: 'https://vintagevinoteca.com.ar',
+    adapter_type: 'vintage_html',
+  };
+  const vinHtml = `
+    <script type="application/ld+json">
+      {"@type":"Product","name":"Catena Zapata Malbec 750ml","offers":{"price":"195000","availability":"InStock"},"url":"/catena-malbec"}
+    </script>
+  `;
+  const vinItems = parseVintageHtml(vinHtml, vintageStore);
+  assert.equal(vinItems.length, 1);
+  assert.equal(vinItems[0].price, 195000);
+  assert.equal(filterCatalogItems(padItems, 'syrah', 5).length, 1);
+
+  const allStores = getAllStores();
+  assert.ok(allStores.length >= 59, `Expected >= 59 stores, got ${allStores.length}`);
+  assert.equal(getStoreByName('Distribuidora Pop').adapter_type, 'woocommerce_api');
+  assert.equal(getStoreByName('Vinoteca Grado 14').adapter_type, 'tiendanube_html');
+  assert.equal(getStoreByName('Lo de Granado').adapter_type, 'tiendanube_html');
+  assert.equal(getStoreByName('Comercial Padano').adapter_type, 'padano_html');
+  assert.equal(getStoreByName('Mayorista Mendoza').adapter_type, 'pedix_html');
+  assert.equal(getStoreByName('Vintage Vinoteca').adapter_type, 'vintage_html');
+  assert.equal(getStoreByName('DR Distribuciones Rosario').adapter_type, 'distributor_file');
+
+  const legal = getSourcesLegalReport();
+  const padSrc = legal.sources.find((s) => s.name === 'Comercial Padano');
+  const pedSrc = legal.sources.find((s) => s.name === 'Mayorista Mendoza');
+  assert.equal(padSrc.access_status, 'live_public');
+  assert.equal(pedSrc.access_status, 'live_public');
+});

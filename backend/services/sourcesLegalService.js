@@ -49,6 +49,30 @@ const SOURCE_META_BY_ADAPTER = {
     notes:
       'Consulta puntual con caché en memoria de 15 minutos, precios por unidad y descuentos por volumen de Golosinas Cafferata Rosario.',
   },
+  padano_html: {
+    method_label: 'Catálogo público SSR mayorista (solo lectura)',
+    endpoint_hint: '/catalogo (catálogo público con caché 15m)',
+    auth_policy: 'Solo lectura pasiva del catálogo público exhibido en web sin credenciales ni evasión.',
+    risk_level: 'bajo',
+    notes:
+      'Consulta puntual con caché de 15 minutos sobre el catálogo público de Comercial Padano Rosario con enlace directo al producto.',
+  },
+  pedix_html: {
+    method_label: 'Tienda pública Pedix SSR (solo lectura)',
+    endpoint_hint: ' (catálogo público Pedix con caché 15m)',
+    auth_policy: 'Solo lectura pasiva de precios exhibidos al público en la tienda Pedix sin sesión.',
+    risk_level: 'bajo',
+    notes:
+      'Lectura puntual con caché en memoria de 15 minutos de precios mayoristas públicos en Villa Gobernador Gálvez.',
+  },
+  vintage_html: {
+    method_label: 'Catálogo web público SSR (solo lectura)',
+    endpoint_hint: '/ (catálogo público vinoteca con caché 15m)',
+    auth_policy: 'Solo lectura pasiva de precios minoristas públicos sin sesión ni evasión de controles.',
+    risk_level: 'bajo',
+    notes:
+      'Lectura puntual con caché en memoria de 15 minutos y atribución directa al sitio oficial.',
+  },
   sepa_official: {
     method_label: 'Dataset Oficial SEPA / Precios Claros (Res. 12/2016)',
     endpoint_hint: 'https://datos.produccion.gob.ar/dataset/sepa-precios (filtrado AR-S / Rosario)',
